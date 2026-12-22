@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fafaf9, #1c1917);
+  --text: light-dark(#1c1917, #fafaf9);
+  --muted: light-dark(#57534e, #a8a29e);
+  --accent: light-dark(#0f766e, #5eead4);
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.welcome {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+}
+
+.welcome h1 {
+  margin: 0;
+  color: var(--accent);
+}
+
+.welcome p {
+  margin: 0.5rem 0 0;
+}
+
+.muted {
+  color: var(--muted);
+}

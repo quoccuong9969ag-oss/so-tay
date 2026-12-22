@@ -1,0 +1,28 @@
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "YYYY-MM-DD" theo giờ của máy. Không dùng toISOString() vì nó trả ngày theo giờ UTC. */
+export function todayLocal(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** "2026-12-22" -> "2026-12" */
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+function splitMonth(month: string): [year: number, month: number] {
+  return [Number(month.slice(0, 4)), Number(month.slice(5, 7))];
+}
+
+export function addMonths(month: string, n: number): string {
+  const [y, m] = splitMonth(month);
+  const total = y * 12 + (m - 1) + n;
+  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}`;
+}
+
+/** Ngày đầu và ngày cuối của tháng, gồm cả hai. */
+export function monthRange(month: string): [string, string] {
+  const [y, m] = splitMonth(month);
+  const lastDay = new Date(y, m, 0).getDate();
+  return [`${month}-01`, `${month}-${pad(lastDay)}`];
+}
