@@ -475,14 +475,15 @@ summarize(rows: Transaction[]): { income: number; expense: number; balance: numb
 - [x] **Bước 1:** Xuất JSON/CSV gọi `loadAll` trước; mất mạng mà máy thiếu dữ liệu thì báo lỗi, không xuất file thiếu. Test: `có tháng đã dọn vẫn xuất đủ`; `xuất rồi khôi phục vào máy trống ra dữ liệu giống hệt, trừ updated_at`; `khôi phục đè bản đang có và bản bị đè nằm trong lịch sử`; `file sai định dạng không ghi gì`; `file xuất không chứa token`; `CSV: ô chữ bắt đầu bằng = + - @ được thêm dấu ' phía trước, cột tiền vẫn là số`.
 - [x] **Bước 2:** `npm run release` dùng `commit-and-tag-version` (tự tăng version, ghi CHANGELOG, tạo tag) rồi `git push --follow-tags`. `release.yml` chạy khi có tag `v*`: kiểm tra, build, nén `dist`, tạo GitHub Release với nội dung từ CHANGELOG.
 - [x] **Bước 3:** Thử với 36.500 khoản và 2.000 ghi chú bịa: mở app dưới 2 giây, cuộn không giật, ghi lại dung lượng thực tế vào A9.
-- [ ] **Bước 4: DỪNG: chủ dự án thử trên iPhone và máy tính.**
+- [x] **Bước 4: DỪNG: chủ dự án thử trên iPhone và máy tính.**
   - Chế độ máy bay: thêm khoản, tắt hẳn app, mở lại vẫn còn; có mạng thì web hiện khoản đó.
   - Sửa ở máy này, máy kia đang mở thấy trong khoảng 1 phút.
   - Ghi đè một dòng ghi chú, tắt app, hôm sau lấy lại được dòng cũ; sau 4 ngày vẫn lấy lại được từ GitHub.
   - Không đụng tới một ghi chú 4 ngày rồi mở app: ghi chú vẫn trong danh sách, bấm vào tải về được; dung lượng trong Cài đặt giảm.
+  - (22/12/2026: chủ dự án báo đạt. Hai mục cần chờ hôm sau và sau 4 ngày thì chưa kiểm tra được trong ngày.)
   - Hai máy cùng offline, sửa cùng ghi chú, bật mạng: hai bên giống nhau, bản kia có trong lịch sử.
-- [ ] **Bước 5:** Rà code và toàn bộ lịch sử Git của repo công khai: không có token, email cá nhân hay dữ liệu thật.
-- [ ] **Bước 6:** README ghi: cài lên iPhone, tạo và thay token, thu hồi token khi mất máy, khôi phục dữ liệu, cách phát hành. Phát hành `v1.0.0`.
+- [x] **Bước 5:** Rà code và toàn bộ lịch sử Git của repo công khai: không có token, email cá nhân hay dữ liệu thật.
+- [x] **Bước 6:** README ghi: cài lên iPhone, tạo và thay token, thu hồi token khi mất máy, khôi phục dữ liệu, cách phát hành. Phát hành `v1.0.0`.
 
 ---
 
