@@ -301,7 +301,7 @@ gitBlobSha(text: string): Promise<string>             // SHA-1 của "blob <số
 pickWinner(local: Row, remote: Row): 'local' | 'remote' | 'same'
 ```
 
-- [ ] **Bước 1:** Viết test, thấy FAIL:
+- [x] **Bước 1:** Viết test, thấy FAIL:
 ```ts
 test('SHA khớp với git', async () => {
   expect(await gitBlobSha('')).toBe('e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
@@ -309,7 +309,7 @@ test('SHA khớp với git', async () => {
 });
 ```
   Kèm: `đảo thứ tự dòng và thứ tự khóa vẫn ra cùng file`; `ghi rồi đọc lại giống hệt, có tiếng Việt, emoji, xuống dòng, dấu ngoặc kép`; `sửa occurred_on từ 12/2026 sang 01/2027 vẫn ở transactions/2026-12.json`; `updated_at bằng nhau: đổi vai local/remote vẫn chọn cùng một nội dung`; `JSON hỏng, amount là chữ, amount số lẻ → BadFileError`; `trường lạ do bản app mới thêm được giữ nguyên khi ghi lại`.
-- [ ] **Bước 2:** Cài đặt, xanh, commit `feat: định dạng file và hợp nhất`.
+- [x] **Bước 2:** Cài đặt, xanh, commit `feat: định dạng file và hợp nhất`.
 
 ### Task 4: Đồng bộ với GitHub
 
