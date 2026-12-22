@@ -37,3 +37,16 @@ export function formatDateTime(ms: number): string {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())} ${formatDate(todayLocal(d))}`;
 }
+
+/** "2026-12" -> "Tháng 12/2026" */
+export function formatMonth(month: string): string {
+  const [y, m] = splitMonth(month);
+  return `Tháng ${m}/${y}`;
+}
+
+/** "2026-12-22" -> "T3 22/12" */
+export function formatDay(date: string): string {
+  const [y, m] = splitMonth(date);
+  const weekday = new Date(y, m - 1, Number(date.slice(8))).getDay();
+  return `${weekday === 0 ? 'CN' : `T${weekday + 1}`} ${date.slice(8)}/${date.slice(5, 7)}`;
+}

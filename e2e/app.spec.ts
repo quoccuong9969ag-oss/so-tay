@@ -9,6 +9,12 @@ async function connect(page: Page) {
   await page.getByRole('button', { name: 'Kết nối' }).click();
 }
 
+/** Kết nối xong thì app tự mở lại; chờ hẳn màn hình chính rồi mới làm tiếp. */
+async function connectAndOpen(page: Page) {
+  await connect(page);
+  await expect(page.getByRole('navigation', { name: 'Chính' })).toBeVisible();
+}
+
 test('kết nối, đồng bộ, rồi mất mạng tải lại trang: app và dữ liệu vẫn hiện', async ({
   page,
   context,
@@ -18,7 +24,7 @@ test('kết nối, đồng bộ, rồi mất mạng tải lại trang: app và d
   page.on('pageerror', (e) => errors.push(e.message));
   const { remote } = await serveFakeGitHub(context);
 
-  await connect(page);
+  await connectAndOpen(page);
   await page.getByRole('link', { name: 'Cài đặt' }).click();
   await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
   // Danh mục mặc định được thêm sau lượt kéo đầu tiên, rồi gửi lên.
@@ -46,7 +52,7 @@ test('repo công khai bị từ chối', async ({ page, context }) => {
 
 test('ngắt kết nối thì về màn hình đầu, máy không còn token', async ({ page, context }) => {
   await serveFakeGitHub(context);
-  await connect(page);
+  await connectAndOpen(page);
   await page.getByRole('link', { name: 'Cài đặt' }).click();
   await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
   await page.getByRole('button', { name: 'Ngắt kết nối' }).click();
@@ -68,8 +74,8 @@ test('ngắt kết nối thì về màn hình đầu, máy không còn token', a
 
 test('trang không cuộn ngang trên điện thoại', async ({ page, context }) => {
   await serveFakeGitHub(context);
-  await connect(page);
-  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'cai-dat', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
+  await connectAndOpen(page);
+  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'thu-chi', 'cai-dat', 'cai-dat/danh-muc', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
     await page.goto(`./#/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(
@@ -81,7 +87,7 @@ test('trang không cuộn ngang trên điện thoại', async ({ page, context }
 
 test('viết ghi chú lúc mất mạng, tải lại vẫn còn, có mạng thì tự gửi', async ({ page, context }) => {
   const { remote } = await serveFakeGitHub(context);
-  await connect(page);
+  await connectAndOpen(page);
   await page.getByRole('link', { name: 'Cài đặt' }).click();
   await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
   await expect(page.getByText(/App đã lưu vào máy/)).toBeVisible();
@@ -104,7 +110,7 @@ test('viết ghi chú lúc mất mạng, tải lại vẫn còn, có mạng thì
 
 test('kéo để sắp xếp checklist, rồi hoàn tác', async ({ page, context }) => {
   await serveFakeGitHub(context);
-  await connect(page);
+  await connectAndOpen(page);
   await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
   await page.getByLabel('Nội dung').fill('Gạo\nTrứng\nSữa');
   await page.getByRole('button', { name: 'Đổi thành checklist' }).click();
@@ -133,11 +139,36 @@ test('ghi đè rồi khôi phục bản cũ từ GitHub', async ({ page, context
     })}\n]\n`;
   remote.edit('notes/n1.json', note('Gạo ST25 10kg\nTrứng', 1000));
   remote.edit('notes/n1.json', note('Gạo 5kg\nTrứng', Date.now()));
-  await connect(page);
+  await connectAndOpen(page);
   await page.getByText('Đi chợ').click();
   await page.getByRole('button', { name: 'Lịch sử' }).click();
   await page.getByRole('button', { name: 'Xem bản cũ hơn trên GitHub' }).click();
   await expect(page.getByRole('article')).toContainText('Gạo ST25 10kg');
   await page.getByRole('button', { name: 'Khôi phục bản này' }).click();
   await expect(page.getByLabel('Nội dung')).toHaveValue('Gạo ST25 10kg\nTrứng');
+});
+
+test('ghi một khoản chi từ màn hình chính không quá 4 lần chạm', async ({ page, context }) => {
+  await serveFakeGitHub(context);
+  await connectAndOpen(page);
+
+  let taps = 0;
+  const tap = async (name: string, role: 'link' | 'button' | 'radio' = 'button') => {
+    const target = page.getByRole(role, { name, exact: true });
+    // Chạm như ngón tay, tại chỗ đang thấy được: phải cuộn mới tới thì coi như chưa đạt.
+    const box = (await target.locator(role === 'radio' ? 'xpath=..' : 'xpath=.').boundingBox())!;
+    expect(box.y + box.height, name).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    taps++;
+  };
+  await tap('Thu chi', 'link');
+  await expect(page.getByRole('button', { name: 'Thêm khoản' })).toBeVisible();
+  await tap('Thêm khoản');
+  await expect(page.getByLabel('Số tiền')).toBeFocused();
+  await page.keyboard.type('45k');
+  await expect(page.getByText('45.000 ₫')).toBeVisible();
+  await tap('Ăn uống', 'radio');
+  await tap('Lưu');
+  await expect(page.getByRole('button', { name: /^Sửa khoản Ăn uống -45\.000 ₫/ })).toBeVisible();
+  expect(taps).toBeLessThanOrEqual(4);
 });

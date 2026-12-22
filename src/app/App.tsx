@@ -1,9 +1,11 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { ConnectPage } from '../features/connect/ConnectPage';
+import { CategoriesPage } from '../features/settings/CategoriesPage';
 import { ConnectionPage } from '../features/settings/ConnectionPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { StoragePage } from '../features/settings/StoragePage';
 import type { AppDb } from '../data/db';
+import { MoneyPage } from '../features/money/MoneyPage';
 import { NoteEditor } from '../features/notes/NoteEditor';
 import { NotesPage } from '../features/notes/NotesPage';
 import { TrashPage } from '../features/notes/TrashPage';
@@ -39,12 +41,13 @@ function Main({ session }: { session: Session }) {
       <HashRouter>
         <Routes>
           <Route element={<Shell />}>
-            <Route path="/thu-chi" element={<Soon title="Thu chi" />} />
+            <Route path="/thu-chi" element={<MoneyPage />} />
             <Route path="/ghi-chu" element={<NotesPage key="active" view="active" />} />
             <Route path="/ghi-chu/luu-tru" element={<NotesPage key="archived" view="archived" />} />
             <Route path="/ghi-chu/thung-rac" element={<TrashPage />} />
             <Route path="/ghi-chu/:id" element={<NoteEditor />} />
             <Route path="/cai-dat" element={<SettingsPage />} />
+            <Route path="/cai-dat/danh-muc" element={<CategoriesPage />} />
             <Route path="/cai-dat/ket-noi" element={<ConnectionPage />} />
             <Route path="/cai-dat/dung-luong" element={<StoragePage />} />
             <Route path="*" element={<Navigate to="/ghi-chu" replace />} />
@@ -52,14 +55,5 @@ function Main({ session }: { session: Session }) {
         </Routes>
       </HashRouter>
     </SessionContext>
-  );
-}
-
-function Soon({ title }: { title: string }) {
-  return (
-    <>
-      <h1>{title}</h1>
-      <p className="muted">Phần này đang được xây dựng.</p>
-    </>
   );
 }

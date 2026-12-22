@@ -440,11 +440,11 @@ summarize(rows: Transaction[]): { income: number; expense: number; balance: numb
   byCategory: { category_id: string; kind: Kind; total: number }[] }                 // lớn trước; bỏ dòng đã xóa
 ```
 
-- [ ] **Bước 1:** Test: `dòng đã xóa không tính`; `ngày cuối tháng vẫn tính`; `gõ 45k → hiện 45.000 ₫ → chọn Ăn uống → Lưu → có trong danh sách`; `thiếu tiền hoặc danh mục thì không lưu được`; `bấm Lưu hai lần nhanh chỉ tạo một dòng`; `xóa rồi Hoàn tác thì khoản trở lại y nguyên`; `sửa số tiền rồi Hoàn tác thì về số cũ`.
-- [ ] **Bước 2:** Thêm, sửa, xóa, chuyển tháng, tìm theo ghi chú và danh mục bằng `fold` (tháng đã dọn: theo A10). Danh mục trong form xếp theo số lần dùng trong tháng này và tháng trước, lấy từ `months`.
-- [ ] **Bước 3:** Quản lý danh mục: thêm, đổi tên/icon/màu, sắp xếp, xóa. Danh mục đã xóa vẫn hiện tên ở khoản cũ nhưng không chọn được cho khoản mới.
-- [ ] **Bước 4:** Playwright khung iPhone: thêm một khoản từ màn hình chính không quá 4 lần chạm, không tính gõ phím.
-- [ ] **Bước 5:** Gắn `HistoryPanel` (Task 8) vào `TransactionForm`: khoản thu chi có lịch sử tương tự ghi chú, hiện dạng "Số tiền: 45.000 ₫ → 54.000 ₫". Commit `feat: ghi thu chi`.
+- [x] **Bước 1:** Test: `dòng đã xóa không tính`; `ngày cuối tháng vẫn tính`; `gõ 45k → hiện 45.000 ₫ → chọn Ăn uống → Lưu → có trong danh sách`; `thiếu tiền hoặc danh mục thì không lưu được`; `bấm Lưu hai lần nhanh chỉ tạo một dòng`; `xóa rồi Hoàn tác thì khoản trở lại y nguyên`; `sửa số tiền rồi Hoàn tác thì về số cũ`.
+- [x] **Bước 2:** Thêm, sửa, xóa, chuyển tháng, tìm theo ghi chú và danh mục bằng `fold` (tháng đã dọn: theo A10). Danh mục trong form xếp theo số lần dùng trong tháng này và tháng trước, lấy từ `months`.
+- [x] **Bước 3:** Quản lý danh mục: thêm, đổi tên/icon/màu, sắp xếp, xóa. Danh mục đã xóa vẫn hiện tên ở khoản cũ nhưng không chọn được cho khoản mới.
+- [x] **Bước 4:** Playwright khung iPhone: thêm một khoản từ màn hình chính không quá 4 lần chạm, không tính gõ phím.
+- [x] **Bước 5:** Gắn `HistoryPanel` (Task 8) vào `TransactionForm`: khoản thu chi có lịch sử tương tự ghi chú, hiện dạng "Số tiền: 45.000 ₫ → 54.000 ₫". Commit `feat: ghi thu chi`.
 
 ### Task 10: Ngân sách, lịch tháng, báo cáo
 
