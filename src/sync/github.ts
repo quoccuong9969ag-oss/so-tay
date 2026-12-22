@@ -91,7 +91,10 @@ export function createGitHubRemote({ owner, repo, token }: GitHubConfig): Remote
 
   return {
     async check() {
-      return { isPrivate: (await get<{ private: boolean }>('')).private };
+      const isPrivate = (await get<{ private: boolean }>('')).private;
+      // Tạo một blob rỗng không gắn vào đâu: cách duy nhất để biết token có quyền ghi hay không.
+      if (isPrivate) await send('POST', '/git/blobs', { content: '', encoding: 'utf-8' });
+      return { isPrivate };
     },
 
     async head() {

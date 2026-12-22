@@ -39,10 +39,17 @@ describe('đọc', () => {
     expect(sent(0).headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
   });
 
-  test('cho biết repo có private không', async () => {
-    reply(json({ private: true }), json({ private: false }));
+  test('repo private thì thử luôn quyền ghi, repo công khai thì không ghi gì', async () => {
+    reply(json({ private: true }), json({ sha: 'x' }, 201), json({ private: false }));
     expect(await remote.check()).toEqual({ isPrivate: true });
+    expect(sent(1)).toMatchObject({ method: 'POST', url: `${API}/git/blobs` });
     expect(await remote.check()).toEqual({ isPrivate: false });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  test('token chỉ có quyền đọc thì báo đúng quyền cần thêm', async () => {
+    reply(json({ private: true }), json({ message: 'Resource not accessible' }, 403));
+    await expect(remote.check()).rejects.toThrow('Contents ở mức Read and write');
   });
 
   test('cây chỉ gồm file, không gồm thư mục', async () => {

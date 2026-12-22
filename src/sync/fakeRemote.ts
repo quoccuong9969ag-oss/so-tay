@@ -38,8 +38,11 @@ export class FakeRemote implements Remote {
     return this.calls.filter((c) => c === op).length;
   }
 
-  private append(files: Map<string, string>, message: string): string {
-    const id = `c${this.commits.size}`;
+  private append(
+    files: Map<string, string>,
+    message: string,
+    id = `c${this.commits.size}`,
+  ): string {
     this.commits.set(id, { parent: this.current, files, message, date: this.commits.size * 1000 });
     this.current = id;
     return id;
@@ -77,10 +80,11 @@ export class FakeRemote implements Remote {
     throw new Error(`Không có blob ${sha}`);
   }
 
-  async commit(parent: string, files: Map<string, string>, message: string) {
+  /** `sha`: đặt sẵn tên cho commit mới, khi nơi gọi đã báo tên đó cho app. */
+  async commit(parent: string, files: Map<string, string>, message: string, sha?: string) {
     await this.on('commit', parent);
     if (parent !== this.current) throw new StaleHeadError();
-    const id = this.append(new Map([...this.files, ...files]), message);
+    const id = this.append(new Map([...this.files, ...files]), message, sha);
     await this.on('committed', id);
     return id;
   }

@@ -1,6 +1,6 @@
 import { monthOf } from '../lib/dates';
 import { pathOf } from '../sync/codec';
-import { type AppDb, db as appDb } from './db';
+import type { AppDb } from './db';
 import * as history from './history';
 import { sameContent } from './rows';
 import { defaultCategories } from './seed';
@@ -137,5 +137,3 @@ export function createRepo(db: AppDb) {
   };
 }
 export type Repo = ReturnType<typeof createRepo>;
-
-export const repo = createRepo(appDb);

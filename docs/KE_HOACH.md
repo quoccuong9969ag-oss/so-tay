@@ -388,10 +388,10 @@ Khoản đã sửa ngày có thể nằm ở file của tháng khác. `months` v
 
 **File:** `src/features/connect/ConnectPage.tsx`, `src/app/*`, `src/features/settings/{SettingsPage,SyncStatus,StoragePage}.tsx`, cấu hình `vite-plugin-pwa`, icon.
 
-- [ ] **Bước 1:** Test: `repo công khai thì từ chối kết nối và giải thích`; `token không bắt đầu bằng github_pat_ bị từ chối`; `thiếu quyền báo đúng quyền cần thêm`; `ngắt kết nối khi outbox còn mục thì cảnh báo số thay đổi sẽ mất`; `đổi sang repo khác khi máy đang có dữ liệu thì hỏi trước`; `scheduler gọi sync khi online, visibilitychange, 5 giây sau khi ghi`.
-- [ ] **Bước 2:** Màn hình kết nối: tài khoản, tên repo dữ liệu, token (ô che), ngày hết hạn (không bắt buộc). Kéo dữ liệu xong mới `seedCategories`. Còn 14 ngày trước hạn thì nhắc tạo token mới. Cho thay token mà không mất dữ liệu. Gọi `navigator.storage.persist()`.
-- [ ] **Bước 3:** PWA: `display: standalone`, tên `Sổ Tay`, `scope` và `start_url` là `/so-tay/`, icon 192/512/maskable và `apple-touch-icon` 180px. Lưu sẵn toàn bộ giao diện, **không** lưu phản hồi `api.github.com`. `registerType: 'prompt'`, có bản mới thì hiện "Có bản mới – Tải lại".
-- [ ] **Bước 4:** Khung giao diện theo A4, sáng/tối theo hệ thống và chọn tay được, chữ hệ thống, một màu nhấn, số tiền `tabular-nums`. Trang Dung lượng dùng `navigator.storage.estimate()`.
+- [x] **Bước 1:** Test: `repo công khai thì từ chối kết nối và giải thích`; `token không bắt đầu bằng github_pat_ bị từ chối`; `thiếu quyền báo đúng quyền cần thêm`; `ngắt kết nối khi outbox còn mục thì cảnh báo số thay đổi sẽ mất`; `đổi sang repo khác khi máy đang có dữ liệu thì hỏi trước`; `scheduler gọi sync khi online, visibilitychange, 5 giây sau khi ghi`.
+- [x] **Bước 2:** Màn hình kết nối: tài khoản, tên repo dữ liệu, token (ô che), ngày hết hạn (không bắt buộc). Kéo dữ liệu xong mới `seedCategories`. Còn 14 ngày trước hạn thì nhắc tạo token mới. Cho thay token mà không mất dữ liệu. Gọi `navigator.storage.persist()`.
+- [x] **Bước 3:** PWA: `display: standalone`, tên `Sổ Tay`, `scope` và `start_url` là `/so-tay/`, icon 192/512/maskable và `apple-touch-icon` 180px. Lưu sẵn toàn bộ giao diện, **không** lưu phản hồi `api.github.com`. `registerType: 'prompt'`, có bản mới thì hiện "Có bản mới – Tải lại".
+- [x] **Bước 4:** Khung giao diện theo A4, sáng/tối theo hệ thống và chọn tay được, chữ hệ thống, một màu nhấn, số tiền `tabular-nums`. Trang Dung lượng dùng `navigator.storage.estimate()`.
 - [ ] **Bước 5:** Playwright: ngắt mạng, tải lại trang → app và dữ liệu vẫn hiện. **DỪNG:** chủ dự án cài lên iPhone và kết nối trong **app đã cài** (kho của app tách với Safari). Commit `feat: kết nối và PWA`.
 
 ### Task 7: Ghi chú và hoàn tác khi soạn
