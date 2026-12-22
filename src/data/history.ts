@@ -12,6 +12,13 @@ export interface HistoryLimits {
 }
 const DEFAULT_LIMITS: HistoryLimits = { perRow: 30, totalBytes: 20 * 1024 * 1024, maxAgeDays: 3 };
 
+export const historyEntry = (
+  table: TableName,
+  row: Row,
+  reason: HistoryEntry['reason'],
+  savedAt: number,
+): HistoryEntry => ({ hid: newId(), table, row_id: row.id, saved_at: savedAt, reason, row });
+
 /** Cất bản hiện tại của một dòng. Gọi bên trong giao dịch đang ghi dòng đó. */
 export async function addHistory(
   db: AppDb,
@@ -20,7 +27,7 @@ export async function addHistory(
   reason: HistoryEntry['reason'],
   savedAt: number,
 ): Promise<void> {
-  await db.history.add({ hid: newId(), table, row_id: row.id, saved_at: savedAt, reason, row });
+  await db.history.add(historyEntry(table, row, reason, savedAt));
 }
 
 /** Các bản cũ của một dòng, mới trước. */

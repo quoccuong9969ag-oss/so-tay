@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { ErrorBoundary } from './app/ErrorBoundary';
 import { startSession, watchConnection } from './app/session';
 import { applyTheme, loadTheme } from './app/theme';
 import './app/theme.css';
@@ -17,7 +18,9 @@ async function start(container: HTMLElement): Promise<void> {
   const session = connection && startSession(db, connection);
   createRoot(container).render(
     <StrictMode>
-      <App db={db} session={session} />
+      <ErrorBoundary>
+        <App db={db} session={session} />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

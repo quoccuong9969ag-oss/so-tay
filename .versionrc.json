@@ -1,0 +1,19 @@
+{
+  "types": [
+    {
+      "type": "feat",
+      "section": "Tính năng"
+    },
+    {
+      "type": "fix",
+      "section": "Sửa lỗi"
+    },
+    {
+      "type": "perf",
+      "section": "Nhanh hơn"
+    }
+  ],
+  "releaseCommitMessageFormat": "chore: phát hành {{currentTag}}",
+  "commitUrlFormat": "../../commit/{{hash}}",
+  "compareUrlFormat": "../../compare/{{previousTag}}...{{currentTag}}"
+}

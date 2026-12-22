@@ -1,0 +1,30 @@
+name: Tạo GitHub Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Nén bản build
+        run: cd dist && zip -qr "../so-tay-$GITHUB_REF_NAME.zip" .
+      - name: Lấy phần của phiên bản này trong CHANGELOG
+        run: awk '/^##+ \[?[0-9]/ { n++ } n == 1' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" "so-tay-$GITHUB_REF_NAME.zip" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

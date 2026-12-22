@@ -137,6 +137,15 @@ Mỗi file là mảng JSON, **mỗi dòng dữ liệu nằm trên một dòng ch
 | Bản rút gọn của 2.000 ghi chú, tổng hợp 10 năm thu chi | khoảng 1–2 MB |
 | Lịch sử 3 ngày | tối đa 20 MB, thường rất nhỏ |
 
+Đo ngày 22/12/2026 bằng Chromium trên máy chủ, với 36.500 khoản và 2.000 ghi chú bịa (chưa đo trên iPhone):
+
+| Đo | Kết quả |
+|---|---|
+| Dung lượng khi máy giữ đủ mọi thứ, gồm cả app | khoảng 35 MB |
+| Dung lượng sau khi dọn, gồm cả app (trình duyệt cần một lúc mới trả lại chỗ trống) | khoảng 4 MB |
+| Mở danh sách ghi chú, mở tháng thu chi | khoảng 0,3 giây; CPU chậm đi 4 lần thì tối đa 1,1 giây |
+| Xuất toàn bộ sau khi đã dọn (chưa tính độ trễ mạng thật) | khoảng 6 giây |
+
 Repo dữ liệu tăng khoảng 30 MB/năm trước khi Git tự nén thêm, nếu mỗi khoản là một commit. App không tải lịch sử Git về máy.
 
 ## A10. Xóa dữ liệu trên máy sau 3 ngày
@@ -463,9 +472,9 @@ summarize(rows: Transaction[]): { income: number; expense: number; balance: numb
 
 **Tạo ra:** `exportJson(): Promise<BackupFile>` với `BackupFile = { app: 'so-tay'; schema: 1; exported_at: string; data: { [K in TableName]: RowMap[K][] } }`; `restoreJson(file: unknown): Promise<{ restored: number }>`; `exportCsv(from: string, to: string): Promise<Blob>` (UTF-8 có BOM).
 
-- [ ] **Bước 1:** Xuất JSON/CSV gọi `loadAll` trước; mất mạng mà máy thiếu dữ liệu thì báo lỗi, không xuất file thiếu. Test: `có tháng đã dọn vẫn xuất đủ`; `xuất rồi khôi phục vào máy trống ra dữ liệu giống hệt, trừ updated_at`; `khôi phục đè bản đang có và bản bị đè nằm trong lịch sử`; `file sai định dạng không ghi gì`; `file xuất không chứa token`; `CSV: ô chữ bắt đầu bằng = + - @ được thêm dấu ' phía trước, cột tiền vẫn là số`.
-- [ ] **Bước 2:** `npm run release` dùng `commit-and-tag-version` (tự tăng version, ghi CHANGELOG, tạo tag) rồi `git push --follow-tags`. `release.yml` chạy khi có tag `v*`: kiểm tra, build, nén `dist`, tạo GitHub Release với nội dung từ CHANGELOG.
-- [ ] **Bước 3:** Thử với 36.500 khoản và 2.000 ghi chú bịa: mở app dưới 2 giây, cuộn không giật, ghi lại dung lượng thực tế vào A9.
+- [x] **Bước 1:** Xuất JSON/CSV gọi `loadAll` trước; mất mạng mà máy thiếu dữ liệu thì báo lỗi, không xuất file thiếu. Test: `có tháng đã dọn vẫn xuất đủ`; `xuất rồi khôi phục vào máy trống ra dữ liệu giống hệt, trừ updated_at`; `khôi phục đè bản đang có và bản bị đè nằm trong lịch sử`; `file sai định dạng không ghi gì`; `file xuất không chứa token`; `CSV: ô chữ bắt đầu bằng = + - @ được thêm dấu ' phía trước, cột tiền vẫn là số`.
+- [x] **Bước 2:** `npm run release` dùng `commit-and-tag-version` (tự tăng version, ghi CHANGELOG, tạo tag) rồi `git push --follow-tags`. `release.yml` chạy khi có tag `v*`: kiểm tra, build, nén `dist`, tạo GitHub Release với nội dung từ CHANGELOG.
+- [x] **Bước 3:** Thử với 36.500 khoản và 2.000 ghi chú bịa: mở app dưới 2 giây, cuộn không giật, ghi lại dung lượng thực tế vào A9.
 - [ ] **Bước 4: DỪNG: chủ dự án thử trên iPhone và máy tính.**
   - Chế độ máy bay: thêm khoản, tắt hẳn app, mở lại vẫn còn; có mạng thì web hiện khoản đó.
   - Sửa ở máy này, máy kia đang mở thấy trong khoảng 1 phút.

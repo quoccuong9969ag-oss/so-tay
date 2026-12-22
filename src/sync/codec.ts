@@ -100,6 +100,10 @@ const IS_ROW: Record<TableName, Check> = {
   }),
 };
 
+/** Dòng đúng kiểu và có chỗ hợp lệ trên GitHub. */
+export const isRow = (table: TableName, v: unknown): v is Row =>
+  IS_ROW[table](v) && tableOf(pathOf(table, v as Row)) === table;
+
 /** Đọc một file dữ liệu. Có bất kỳ chỗ nào sai thì ném BadFileError, không đọc một phần. */
 export function decodeFile(path: string, text: string): Row[] {
   const table = tableOf(path);
