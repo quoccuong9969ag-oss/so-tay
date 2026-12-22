@@ -197,7 +197,7 @@ test('tháng đã dọn: mất mạng vẫn có tổng, báo cần mạng để 
   remote.hook = () => { throw new NetworkError(true); };
   show();
   expect(await screen.findByText(/Cần có mạng để xem/)).toBeDefined();
-  expect(screen.getByLabelText('Tổng chi').textContent).toContain('45.000 ₫');
+  expect((await screen.findByLabelText('Tổng chi')).textContent).toContain('45.000 ₫');
   await openAdd();
   await user.type(amountBox(), '5k');
   await user.click(screen.getByRole('radio', { name: /Ăn uống/ }));
