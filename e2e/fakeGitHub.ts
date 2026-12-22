@@ -40,6 +40,22 @@ export async function serveFakeGitHub(context: BrowserContext, remote = new Fake
       return reply({ content: Buffer.from(text).toString('base64') });
     }
     if (key.startsWith('GET /git/commits/')) return reply({ tree: { sha: 'base' } });
+    if (key === 'GET /commits') {
+      const query = new URL(request.url()).searchParams;
+      const versions = await remote.versions(query.get('path')!, Number(query.get('page')));
+      return reply(
+        versions.map(({ commit, date }) => ({
+          sha: commit,
+          commit: { committer: { date: new Date(date).toJSON() } },
+        })),
+      );
+    }
+    if (key.startsWith('GET /contents/')) {
+      const ref = new URL(request.url()).searchParams.get('ref')!;
+      const text = await remote.fileAt(path.slice('/contents/'.length), ref);
+      if (text === null) return reply({}, 404);
+      return route.fulfill({ body: text, headers: { 'access-control-allow-origin': '*' } });
+    }
     if (key === 'POST /git/trees') {
       const body = request.postDataJSON() as { tree: { path: string; content: string }[] };
       const sha = `tree-${trees.size}`;

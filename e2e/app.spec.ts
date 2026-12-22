@@ -123,3 +123,21 @@ test('kéo để sắp xếp checklist, rồi hoàn tác', async ({ page, contex
   await page.getByRole('button', { name: 'Hoàn tác' }).click();
   await expect.poll(texts).toEqual(['Gạo', 'Trứng', 'Sữa']);
 });
+
+test('ghi đè rồi khôi phục bản cũ từ GitHub', async ({ page, context }) => {
+  const { remote } = await serveFakeGitHub(context);
+  const note = (body: string, updated_at: number) =>
+    `[\n${JSON.stringify({
+      id: 'n1', kind: 'text', title: 'Đi chợ', body, items: [], color: 'none', labels: [],
+      pinned: false, archived: false, created_at: 1, updated_at, deleted_at: null,
+    })}\n]\n`;
+  remote.edit('notes/n1.json', note('Gạo ST25 10kg\nTrứng', 1000));
+  remote.edit('notes/n1.json', note('Gạo 5kg\nTrứng', Date.now()));
+  await connect(page);
+  await page.getByText('Đi chợ').click();
+  await page.getByRole('button', { name: 'Lịch sử' }).click();
+  await page.getByRole('button', { name: 'Xem bản cũ hơn trên GitHub' }).click();
+  await expect(page.getByRole('article')).toContainText('Gạo ST25 10kg');
+  await page.getByRole('button', { name: 'Khôi phục bản này' }).click();
+  await expect(page.getByLabel('Nội dung')).toHaveValue('Gạo ST25 10kg\nTrứng');
+});

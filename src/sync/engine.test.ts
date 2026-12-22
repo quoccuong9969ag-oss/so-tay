@@ -112,7 +112,7 @@ describe('hai máy', () => {
     await expectConverged();
     expect((await A.db.notes.get('n1'))?.body).toBe('bản B');
     const old = await Promise.all(
-      (await remote.versions('notes/n1.json')).map((v) => remote.fileAt('notes/n1.json', v.commit)),
+      (await remote.versions('notes/n1.json', 1)).map((v) => remote.fileAt('notes/n1.json', v.commit)),
     );
     expect(old.some((text) => text?.includes('bản A'))).toBe(true);
   });

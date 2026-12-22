@@ -5,6 +5,7 @@ import { type Connection, loadConnection } from '../features/connect/connection'
 import { type Cache, createCache, startPurging } from '../sync/cache';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { createGitHubRemote } from '../sync/github';
+import { createOldVersions, type OldVersions } from '../sync/oldVersions';
 import type { Remote } from '../sync/remote';
 import { startScheduler } from '../sync/scheduler';
 
@@ -15,6 +16,7 @@ export interface Session {
   repo: Repo;
   engine: SyncEngine;
   cache: Cache;
+  oldVersions: OldVersions;
   /** Báo một file đang hiện trên màn hình để không bị dọn. Trả về hàm báo đã đóng. */
   show(path: string): () => void;
   visible(): Set<string>;
@@ -47,6 +49,7 @@ export function startSession(
     repo,
     engine,
     cache,
+    oldVersions: createOldVersions(remote),
     visible,
     show(path) {
       const key = Symbol(path);
