@@ -1,0 +1,47 @@
+name: Chẩn đoán mở app khi mất mạng
+on:
+  push:
+    branches: [claude/mo-khi-mat-mang]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && npx playwright install --with-deps webkit
+      - run: node probe/webkit.mjs
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build
+      - name: Safari trên iOS Simulator
+        run: |
+          ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(k=>k.includes("iOS")&&d[k].length).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).pop();const x=d[k].find(x=>/iPhone/.test(x.name));console.error(k,x.name);console.log(x.udid)')
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID
+          node probe/server.mjs > server.log & S=$!
+          U=http://localhost:4199/so-tay/
+          xcrun simctl openurl $ID $U; sleep 25; xcrun simctl io $ID screenshot 1-online.png
+          kill $S; echo "--- requests"; cat server.log
+          xcrun simctl terminate $ID com.apple.mobilesafari; sleep 3
+          xcrun simctl openurl $ID "$U?lan=2"; sleep 12; xcrun simctl io $ID screenshot 2-offline.png
+          cat > ocr.swift <<'S'
+          import Vision
+          import AppKit
+          for f in CommandLine.arguments.dropFirst() {
+            let r = VNRecognizeTextRequest(); r.recognitionLanguages = ["vi-VT", "en-US"]
+            try? VNImageRequestHandler(url: URL(fileURLWithPath: f)).perform([r])
+            print("OCR", f, (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " / "))
+          }
+          S
+          swift ocr.swift 1-online.png 2-offline.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios, path: '*.png' }
