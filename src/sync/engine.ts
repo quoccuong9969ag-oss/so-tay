@@ -1,9 +1,7 @@
 import type { AppDb } from '../data/db';
-import { addHistory } from '../data/history';
-import { sameContent } from '../data/rows';
-import type { ConflictEntry, OutboxEntry, Row, TableName } from '../data/types';
+import type { ConflictEntry, FileEntry, OutboxEntry, Row, TableName } from '../data/types';
 import { BadFileError, decodeFile, encodeFile, gitBlobSha, pathOf, tableOf } from './codec';
-import { pickWinner } from './merge';
+import { downloadText, localRows, mergeFile, openFile } from './localFiles';
 import { AuthError, NetworkError, RateLimitError, type Remote, StaleHeadError } from './remote';
 
 const SCHEMA = 1;
@@ -57,26 +55,8 @@ export function createSyncEngine(
     listeners.forEach((cb) => cb(status));
   }
 
-  const localRows = (table: TableName, path: string): Promise<Row[]> => {
-    switch (table) {
-      case 'transactions':
-        return db.transactions.where('bucket').equals(path.slice(-12, -5)).toArray();
-      case 'notes':
-        return db.notes.where('id').equals(path.slice('notes/'.length, -'.json'.length)).toArray();
-      default:
-        return db.rows(table).toArray();
-    }
-  };
-
-  async function download(sha: string, path: string): Promise<string> {
-    const text = await remote.blob(sha);
-    // Nội dung hỏng trên đường truyền hay sai bảng mã đều lộ ra ở đây.
-    if ((await gitBlobSha(text)) !== sha) throw new BadFileError(path);
-    return text;
-  }
-
   async function checkMeta(sha: string): Promise<void> {
-    const text = await download(sha, META_PATH);
+    const text = await downloadText(remote, META_PATH, sha);
     let meta: { app?: unknown; schema?: unknown } | null;
     try {
       meta = JSON.parse(text) as typeof meta;
@@ -85,44 +65,7 @@ export function createSyncEngine(
     }
     if (meta?.app !== 'so-tay' || typeof meta.schema !== 'number') throw new BadFileError(META_PATH);
     if (meta.schema > SCHEMA) throw new NeedsUpdateError();
-    await db.files.put({ path: META_PATH, sha, state: 'full' });
-  }
-
-  /** Hợp nhất một file vừa tải vào máy, trong một giao dịch. */
-  async function mergeFile(path: string, sha: string, remoteRows: Row[]): Promise<void> {
-    const table = tableOf(path)!;
-    const rows = db.rows(table);
-    await db.transaction('rw', [rows, db.outbox, db.history, db.conflicts, db.files], async () => {
-      const local = new Map((await localRows(table, path)).map((r) => [r.id, r]));
-      for (const theirs of remoteRows) {
-        const ours = local.get(theirs.id);
-        local.delete(theirs.id);
-        const entry: OutboxEntry = { table, id: theirs.id };
-        const winner = ours ? pickWinner(ours, theirs) : 'remote';
-
-        if (winner === 'local') {
-          await db.outbox.put(entry);
-          continue;
-        }
-        const unsent = ours && (await db.outbox.get([table, theirs.id]));
-        if (winner === 'remote') {
-          if (unsent && !sameContent(ours, theirs)) await keepLoser(table, ours);
-          await rows.put(theirs);
-        }
-        if (unsent) await db.outbox.delete([table, theirs.id]);
-      }
-      // Dòng chỉ có trên máy thì phải chờ gửi, kể cả khi trước đây đã từng gửi.
-      await db.outbox.bulkPut([...local.keys()].map((id) => ({ table, id })));
-      await db.files.put({ path, sha, state: 'full' });
-    });
-  }
-
-  async function keepLoser(table: TableName, row: Row): Promise<void> {
-    await addHistory(db, table, row, 'conflict', Math.max(Date.now(), row.updated_at));
-    await db.conflicts.put({
-      path: `conflicts/${table}/${row.id}-${row.updated_at}.json`,
-      text: encodeFile([row]),
-    });
+    await db.files.put({ path: META_PATH, sha, state: 'full', last_used_at: 0 });
   }
 
   /** Đưa mọi thay đổi trên GitHub về máy. Trả về commit đã hợp nhất. */
@@ -144,7 +87,7 @@ export function createSyncEngine(
     });
     await downloadAll(changed);
 
-    for (const path of known.keys()) if (!tree.has(path)) await requeue(path);
+    for (const [path, file] of known) if (!tree.has(path)) await requeue(path, file);
     // Bản thua đã lên GitHub ở lượt trước, nhưng mất mạng nên máy chưa biết.
     await db.conflicts.bulkDelete([...tree.keys()].filter((p) => p.startsWith('conflicts/')));
     await db.meta.put({ key: 'base_commit', value: head });
@@ -163,13 +106,13 @@ export function createSyncEngine(
       while (!failed && next < total) {
         const [path, sha] = files[next++]!;
         try {
-          await mergeFile(path, sha, decodeFile(path, await download(sha, path)));
+          await mergeFile(db, path, sha, decodeFile(path, await downloadText(remote, path, sha)));
         } catch (e) {
           if (!(e instanceof BadFileError)) {
             failed = true;
             throw e;
           }
-          await db.files.put({ path, sha, state: 'bad' });
+          await markBad(path, sha);
         }
         done++;
         report();
@@ -183,23 +126,47 @@ export function createSyncEngine(
     if (error) throw error.reason;
   }
 
+  async function markBad(path: string, sha: string): Promise<void> {
+    await db.transaction('rw', db.files, async () => {
+      const last_used_at = (await db.files.get(path))?.last_used_at ?? 0;
+      await db.files.put({ path, sha, state: 'bad', last_used_at });
+    });
+  }
+
   /** File biến mất khỏi GitHub: giữ dữ liệu trên máy và chờ gửi lại. */
-  async function requeue(path: string): Promise<void> {
+  async function requeue(path: string, known: FileEntry): Promise<void> {
     const table = tableOf(path);
+    // Đã dọn khỏi máy thì lấy lại trước, từ bản cũ mà GitHub vẫn giữ theo SHA.
+    if (table && known.state !== 'bad') await openFile(db, remote, path);
     await db.transaction('rw', [db.files, db.outbox, ...(table ? [db.rows(table)] : [])], async () => {
       if (table) {
-        const rows = await localRows(table, path);
+        const rows = await localRows(db, table, path);
         await db.outbox.bulkPut(rows.map((r) => ({ table, id: r.id })));
       }
       await db.files.delete(path);
     });
   }
 
-  /** Dựng nội dung mới của mọi file có thay đổi, từ mọi dòng thuộc file đó. */
+  /** Tháng đã dọn mà có khoản mới thì tải phần cũ về trước, nếu không sẽ ghi đè mất phần đó. */
+  async function completePartialFiles(): Promise<void> {
+    for (const { path } of await db.files.filter((f) => f.state === 'partial').toArray()) {
+      try {
+        await openFile(db, remote, path);
+      } catch (e) {
+        if (!(e instanceof BadFileError)) throw e;
+        await markBad(path, (await db.files.get(path))!.sha);
+      }
+    }
+  }
+
+  /**
+   * Dựng nội dung mới của mọi file có thay đổi, từ mọi dòng thuộc file đó.
+   * File mà máy không có đủ dòng thì bỏ qua, các dòng của nó vẫn chờ trong outbox.
+   */
   async function collectUploads(): Promise<Upload[]> {
     const files = await db.transaction(
       'r',
-      [db.outbox, db.categories, db.budgets, db.transactions, db.notes],
+      [db.outbox, db.files, db.categories, db.budgets, db.transactions, db.notes],
       async () => {
         const byPath = new Map<string, { table: TableName; sent: Upload['sent'] }>();
         for (const entry of await db.outbox.toArray()) {
@@ -212,7 +179,9 @@ export function createSyncEngine(
         }
         const out: { path: string; rows: Row[]; sent: Upload['sent'] }[] = [];
         for (const [path, { table, sent }] of byPath) {
-          out.push({ path, sent, rows: await localRows(table, path) });
+          const file = await db.files.get(path);
+          if (file && file.state !== 'full') continue;
+          out.push({ path, sent, rows: await localRows(db, table, path) });
         }
         return out;
       },
@@ -226,8 +195,9 @@ export function createSyncEngine(
   }
 
   async function push(parent: string): Promise<void> {
+    await completePartialFiles();
     const known = new Map((await db.files.toArray()).map((f) => [f.path, f]));
-    const uploads = (await collectUploads()).filter((u) => known.get(u.path)?.state !== 'bad');
+    const uploads = await collectUploads();
     const conflicts = await db.conflicts.toArray();
 
     const files = new Map<string, string>();
@@ -255,14 +225,17 @@ export function createSyncEngine(
       [db.outbox, db.files, db.conflicts, db.meta, db.categories, db.budgets, db.transactions, db.notes],
       async () => {
         for (const u of uploads) {
-          await db.files.put({ path: u.path, sha: u.sha, state: 'full' });
+          const last_used_at =
+            (await db.files.get(u.path))?.last_used_at ??
+            Math.max(...u.sent.map((s) => s.updated_at));
+          await db.files.put({ path: u.path, sha: u.sha, state: 'full', last_used_at });
           for (const { entry, updated_at } of u.sent) {
             // Đã sửa tiếp trong lúc gửi thì giữ lại cho lượt sau.
             const row = await db.rows(entry.table).get(entry.id);
             if (row?.updated_at === updated_at) await db.outbox.delete([entry.table, entry.id]);
           }
         }
-        if (metaSent) await db.files.put({ path: META_PATH, sha: metaSha, state: 'full' });
+        if (metaSent) await db.files.put({ path: META_PATH, sha: metaSha, state: 'full', last_used_at: 0 });
         await db.conflicts.bulkDelete(conflicts.map((c) => c.path));
         await db.meta.put({ key: 'base_commit', value: commit });
       },

@@ -83,9 +83,31 @@ export interface FileEntry {
   path: string;
   /** SHA của nội dung đã hợp nhất vào máy. */
   sha: string;
-  /** bad: không đọc được, nên không gửi gì vào file này. */
-  state: 'full' | 'bad';
+  /**
+   * full: máy có đủ mọi dòng. none: đã dọn khỏi máy. partial: đã dọn, rồi có dòng mới ghi thêm.
+   * bad: không đọc được, nên không gửi gì vào file này.
+   */
+  state: 'full' | 'none' | 'partial' | 'bad';
+  /** Lần cuối mở hoặc sửa thứ gì đó trong file. */
+  last_used_at: number;
 }
+
+/** Bản rút gọn của ghi chú đã dọn khỏi máy, để danh sách vẫn hiện đủ. */
+export type NoteStub = Omit<Note, 'body' | 'items' | 'created_at'> & { snippet: string; stub: true };
+
+export interface MonthSummary {
+  month: string;
+  income: number;
+  expense: number;
+  days: { date: string; income: number; expense: number }[];
+  categories: { category_id: string; kind: Kind; total: number; count: number }[];
+}
+
+/**
+ * Phần đóng góp vào một tháng của một file đã dọn. Khoản đã sửa ngày nằm ở file của tháng khác,
+ * nên một tháng có thể gồm nhiều phần, và một file có thể góp vào nhiều tháng.
+ */
+export type MonthPart = MonthSummary & { path: string };
 
 /** Bản thua khi hai máy sửa trùng nhau, chờ gửi lên `conflicts/`. */
 export interface ConflictEntry {

@@ -151,7 +151,7 @@ Repo dữ liệu tăng khoảng 30 MB/năm trước khi Git tự nén thêm, n�
 
 - **Bản rút gọn ghi chú** (`stubs`): `id, title, snippet` (100 ký tự đầu), `color, labels, pinned, archived, deleted_at, updated_at`. Nhờ vậy danh sách ghi chú vẫn hiện đủ.
 - **Tổng hợp tháng** (`months`): tổng thu, tổng chi, theo ngày, theo danh mục kèm số khoản. Nhờ vậy báo cáo và lịch vẫn chạy.
-- **Trạng thái file trên máy** (`files.state`): `full` có đủ dòng; `none` đã xóa; `partial` có dòng mới ghi lúc offline nhưng thiếu phần còn lại.
+- **Trạng thái file trên máy** (`files.state`): `full` có đủ dòng; `none` đã xóa; `partial` có dòng mới ghi lúc offline nhưng thiếu phần còn lại; `bad` không đọc được, không gửi gì vào file này.
 - **Mở thứ đã xóa:** tải từ GitHub, hiện trạng thái đang tải. Mất mạng thì hiện "Cần có mạng để mở". Không cho sửa, ghim hay xóa khi chưa có bản đầy đủ. Riêng **thêm khoản mới** luôn làm được, kể cả offline.
 - **Tìm kiếm:** tìm ngay trong tiêu đề, đoạn đầu, nhãn và nội dung còn trên máy; có nút "Tìm trong toàn bộ nội dung" để tải phần còn thiếu, có tiến độ.
 - **Khi nào dọn:** chỉ **sau một lượt đồng bộ thành công**, lúc mở app và mỗi 6 giờ khi đang mở. Bỏ qua thứ đang hiện trên màn hình. Xóa theo cả file, trong một giao dịch, và kiểm tra outbox ngay trong giao dịch đó.
@@ -271,7 +271,7 @@ test('bỏ dấu', () => expect(fold('Đi Chợ')).toBe('di cho'));
 ```ts
 // Dexie: categories 'id' | budgets 'id' | transactions 'id, occurred_on, category_id, bucket'
 //        notes 'id, updated_at' | outbox '[table+id]' | history 'hid, [table+row_id+saved_at], saved_at'
-//        files 'path' | stubs 'id, updated_at' | months 'month' | meta 'key'
+//        files 'path' | stubs 'id, updated_at' | months '[path+month], month' | conflicts 'path' | meta 'key'
 type Draft<T> = Omit<T, 'created_at' | 'updated_at' | 'deleted_at' | 'bucket'>;
 putRow<K extends TableName>(table: K, draft: Draft<RowMap[K]>, opts?: { snapshot?: boolean }): Promise<RowMap[K]>;
 softDelete(table: TableName, id: string): Promise<void>;
@@ -350,7 +350,7 @@ startScheduler(engine): () => void;
   - `gọi sync() 5 lần cùng lúc: tối đa 2 lượt chạy`.
 - [x] **Bước 3:** Viết test `github.ts` với `fetch` giả: header `Authorization: Bearer`, `cache: 'no-store'` khi đọc; tiếng Việt qua base64 không hỏng; `truncated: true` → báo lỗi, không coi là file bị xóa; 422 khi PATCH → `StaleHeadError`; 401 → `AuthError`; 403 kèm `X-RateLimit-Remaining: 0` hoặc `Retry-After` → `RateLimitError`; body luôn có `force: false`; token không xuất hiện trong bất kỳ thông báo lỗi nào.
 - [x] **Bước 4:** Cài đặt. Tải blob tối đa 6 luồng, có tiến độ. Lần đầu tạo `meta.json`. Thông điệp commit chỉ là `sync: <số> thay đổi`, không chứa nội dung.
-- [ ] **Bước 5: DỪNG: thử với GitHub thật.** `e2e/smoke.ts` đọc biến môi trường do chủ dự án tự đặt, trên một repo private **thử nghiệm** với token riêng: ghi, đọc lại, tạo xung đột thật, xem phiên bản cũ. Đạt mới làm tiếp, vì cả app dựa vào phần này. Commit `feat: đồng bộ GitHub`.
+- [x] **Bước 5: DỪNG: thử với GitHub thật.** `e2e/smoke.ts` đọc biến môi trường do chủ dự án tự đặt, trên một repo private **thử nghiệm** với token riêng: ghi, đọc lại, tạo xung đột thật, xem phiên bản cũ. Đạt mới làm tiếp, vì cả app dựa vào phần này. Commit `feat: đồng bộ GitHub`.
 
 ### Task 5: Dọn dữ liệu trên máy sau 3 ngày
 
@@ -370,9 +370,9 @@ loadAll(onProgress?: (done: number, total: number) => void): Promise<void>;
 makeStub(n: Note): NoteStub;   makeMonthSummary(month: string, rows: Transaction[]): MonthSummary;
 purge(now: number, visible: Set<string>): Promise<{ files: number }>;   // visible: các path đang hiện
 ```
-Khoản đã sửa ngày có thể nằm ở file của tháng khác. `files` vì vậy lưu thêm danh sách tháng mà mỗi file có chứa; `openMonth` tải mọi file có chứa tháng đó.
+Khoản đã sửa ngày có thể nằm ở file của tháng khác. `months` vì vậy lưu theo từng cặp (file, tháng) và chỉ cho file đã dọn; `monthSummary(month)` cộng các phần đó với khoản còn trên máy, `openMonth` tải mọi file có chứa tháng đó. Danh sách ghi chú lấy từ `listNotes()`.
 
-- [ ] **Bước 1:** Viết test với `FakeRemote`, thấy FAIL:
+- [x] **Bước 1:** Viết test với `FakeRemote`, thấy FAIL:
   - `2 ngày 23 giờ chưa xóa; quá 3 ngày thì xóa; mở xem lại thì tính lại từ đầu`.
   - `còn trong outbox thì không xóa dù quá hạn`; `lượt đồng bộ lỗi thì không dọn`; `đang hiện trên màn hình thì không xóa`.
   - `sửa đúng lúc đang dọn: bản sửa không mất`.
@@ -382,7 +382,7 @@ Khoản đã sửa ngày có thể nằm ở file của tháng khác. `files` v�
   - `sau khi dọn: danh sách ghi chú, tổng tháng, báo cáo không đổi`.
   - `máy khác sửa ghi chú đã dọn: bản rút gọn cập nhật theo, nội dung vẫn không giữ lại`.
   - `mất mạng, mở ghi chú đã dọn: need-network, không hiện ghi chú trống`.
-- [ ] **Bước 2:** Cài đặt theo A10, xanh, commit `feat: dọn dữ liệu trên máy sau 3 ngày`.
+- [x] **Bước 2:** Cài đặt theo A10, xanh, commit `feat: dọn dữ liệu trên máy sau 3 ngày`.
 
 ### Task 6: Kết nối, khung app, PWA
 

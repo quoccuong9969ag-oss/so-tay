@@ -16,7 +16,6 @@ export class FakeRemote implements Remote {
   /** Chạy trước mỗi thao tác; 'committed' chạy sau khi đã ghi xong. Ném lỗi để giả lập sự cố. */
   hook: (op: Op, arg: string) => void | Promise<void> = () => {};
   private current = 'c0';
-  private readonly blobs = new Map<string, string>();
 
   constructor() {
     const files = new Map([['README.md', '# data\n']]);
@@ -64,16 +63,18 @@ export class FakeRemote implements Remote {
     await this.on('tree', commit);
     const out = new Map<string, string>();
     for (const [path, text] of this.commits.get(commit)!.files) {
-      const sha = await gitBlobSha(text);
-      this.blobs.set(sha, text);
-      out.set(path, sha);
+      out.set(path, await gitBlobSha(text));
     }
     return out;
   }
 
   async blob(sha: string) {
     await this.on('blob', sha);
-    return this.blobs.get(sha)!;
+    // Như GitHub: nội dung cũ vẫn lấy được theo SHA, kể cả khi file đã đổi hoặc bị xóa.
+    for (const { files } of this.commits.values()) {
+      for (const text of files.values()) if ((await gitBlobSha(text)) === sha) return text;
+    }
+    throw new Error(`Không có blob ${sha}`);
   }
 
   async commit(parent: string, files: Map<string, string>, message: string) {
