@@ -1,8 +1,14 @@
-import { AuthError, NetworkError, RateLimitError, type Remote, StaleHeadError } from './remote';
+import {
+  AuthError,
+  NetworkError,
+  RateLimitError,
+  type Remote,
+  StaleHeadError,
+  VERSIONS_PER_PAGE,
+} from './remote';
 
 const BRANCH = 'main';
 const TIMEOUT_MS = 60_000;
-const VERSIONS_PER_PAGE = 20;
 
 export interface GitHubConfig {
   owner: string;

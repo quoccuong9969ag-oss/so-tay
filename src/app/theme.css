@@ -324,6 +324,44 @@ button.add {
   font-size: 0.8125rem;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.start {
+  justify-self: start;
+}
+.tag {
+  padding: 0 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.8125rem;
+}
+.diff {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.diff li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  white-space: pre-wrap;
+}
+.diff .del {
+  background: light-dark(#fee2e2, #4c1515);
+}
+.diff .add {
+  background: light-dark(#dcfce7, #133d26);
+}
+
 .editor {
   display: grid;
   gap: 1rem;

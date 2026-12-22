@@ -1,5 +1,5 @@
 import { gitBlobSha } from './codec';
-import { type Remote, StaleHeadError } from './remote';
+import { type Remote, StaleHeadError, VERSIONS_PER_PAGE } from './remote';
 
 type Op = 'head' | 'tree' | 'blob' | 'commit' | 'committed';
 interface Commit {
@@ -89,7 +89,7 @@ export class FakeRemote implements Remote {
     return id;
   }
 
-  versions(path: string) {
+  versions(path: string, page: number) {
     const out: { commit: string; date: number }[] = [];
     for (let id: string | null = this.current; id !== null; ) {
       const c: Commit = this.commits.get(id)!;
@@ -97,7 +97,7 @@ export class FakeRemote implements Remote {
       if (c.files.get(path) !== before) out.push({ commit: id, date: c.date });
       id = c.parent;
     }
-    return Promise.resolve(out);
+    return Promise.resolve(out.slice((page - 1) * VERSIONS_PER_PAGE, page * VERSIONS_PER_PAGE));
   }
 
   fileAt(path: string, commit: string) {

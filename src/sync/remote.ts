@@ -1,3 +1,6 @@
+/** Số bản cũ mỗi lần `versions` trả về. */
+export const VERSIONS_PER_PAGE = 20;
+
 /** Nơi giữ bản chính của dữ liệu. Bản thật là GitHub; test dùng bản giả lập. */
 export interface Remote {
   /** Cũng kiểm tra quyền ghi, nếu repo là private. */
@@ -8,6 +11,7 @@ export interface Remote {
   blob(sha: string): Promise<string>;
   /** Trả về commit mới. Ném StaleHeadError nếu `parent` không còn là commit mới nhất. */
   commit(parent: string, files: Map<string, string>, message: string): Promise<string>;
+  /** Các commit có đổi file này, mới trước. `page` tính từ 1. */
   versions(path: string, page: number): Promise<{ commit: string; date: number }[]>;
   fileAt(path: string, commit: string): Promise<string | null>;
 }

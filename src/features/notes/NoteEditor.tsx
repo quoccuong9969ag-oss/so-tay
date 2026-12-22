@@ -8,10 +8,12 @@ import type { Note } from '../../data/types';
 import { newId } from '../../lib/ids';
 import { findLinks } from '../../lib/text';
 import type { Loaded } from '../../sync/cache';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { AutoTextarea } from './AutoTextarea';
 import { ChecklistEditor } from './ChecklistEditor';
 import { NOTE_COLORS, noteStyle } from './colors';
 import { createNoteDraft, type NoteDraft } from './noteDraft';
+import { noteToText } from './noteToText';
 
 const emptyNote = (id: string): Note => ({
   id,
@@ -121,6 +123,7 @@ function BackButton() {
 function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) {
   const { repo } = useSession();
   const back = useBack();
+  const [showHistory, setShowHistory] = useState(false);
   const { note, other, canUndo, canRedo, error } = useSyncExternalStore(
     (cb) => draft.subscribe(cb),
     () => draft.getState(),
@@ -135,6 +138,25 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
           Lấy lại
         </button>
       </div>
+    );
+  }
+
+  async function restore(version: Note) {
+    const replaced = await draft.restore(version);
+    if (!replaced) return;
+    setShowHistory(false);
+    showUndo('Đã khôi phục bản cũ', async () => void (await draft.restore(replaced)));
+  }
+
+  if (showHistory) {
+    return (
+      <HistoryPanel
+        table="notes"
+        row={note}
+        toText={noteToText}
+        onRestore={(version) => void restore(version)}
+        onBack={() => setShowHistory(false)}
+      />
     );
   }
 
@@ -197,6 +219,10 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
         <button type="button" className="quiet" aria-label="Làm lại" title="Làm lại (Ctrl+Y)"
           disabled={!canRedo} onClick={() => draft.redo()} {...keepFocus}>
           ↷
+        </button>
+        <button type="button" className="quiet"
+          onClick={() => void draft.flush().then(() => setShowHistory(true))}>
+          Lịch sử
         </button>
         <button type="button" className="quiet" aria-pressed={note.pinned}
           onClick={() => draft.edit({ pinned: !note.pinned })}>

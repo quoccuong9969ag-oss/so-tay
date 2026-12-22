@@ -416,18 +416,18 @@ showUndo(message: string, undo: () => Promise<void>): void                      
 
 ### Task 8: Lịch sử phiên bản
 
-**File:** `src/lib/diff.ts`, `src/features/history/{HistoryPanel,DiffView}.tsx`, gắn vào `NoteEditor`.
+**File:** `src/lib/diff.ts`, `src/sync/oldVersions.ts`, `src/features/history/{HistoryPanel,DiffView}.tsx`, `src/features/notes/noteToText.ts`, gắn vào `NoteEditor`.
 
 **Tạo ra:** `diffLines(before: string, after: string): { type: 'same' | 'add' | 'del'; text: string }[]` (thuật toán LCS theo dòng); `noteToText(n: Note): string` (checklist thành `☐ `/`☑ ` + nội dung).
 
-- [ ] **Bước 1:** Test:
+- [x] **Bước 1:** Test:
 ```ts
 test('ghi đè một dòng', () =>
   expect(diffLines('Gạo ST25 10kg\nTrứng', 'Gạo 5kg\nTrứng')).toEqual([
     { type: 'del', text: 'Gạo ST25 10kg' }, { type: 'add', text: 'Gạo 5kg' }, { type: 'same', text: 'Trứng' }]));
 ```
   Kèm: `khôi phục bản cũ xong, bản vừa bị thay nằm đầu lịch sử`; `bản do xung đột có nhãn "Từ thiết bị khác"`; `mất mạng: phần bản cũ trên GitHub hiện thông báo, phần trên máy vẫn dùng được`; `bản trên GitHub trùng nội dung bản trên máy chỉ hiện một lần`.
-- [ ] **Bước 2:** Bảng lịch sử: nhóm theo ngày, xem khác biệt so với **bản hiện tại**, nút **Khôi phục bản này** (có Hoàn tác) và **Chép dòng này**. Cuối danh sách có **Xem bản cũ hơn trên GitHub**, dùng `versions` và `fileAt`, 20 bản mỗi lần, gộp cả các file trong `conflicts/` của ghi chú đó. Commit `feat: lịch sử phiên bản`.
+- [x] **Bước 2:** Bảng lịch sử: nhóm theo ngày, xem khác biệt so với **bản hiện tại**, nút **Khôi phục bản này** (có Hoàn tác) và **Chép dòng này**. Cuối danh sách có **Xem bản cũ hơn trên GitHub**, dùng `versions` và `fileAt`, 20 bản mỗi lần, gộp cả các file trong `conflicts/` của ghi chú đó. Commit `feat: lịch sử phiên bản`.
 
 ### Task 9: Ghi thu chi và danh mục
 

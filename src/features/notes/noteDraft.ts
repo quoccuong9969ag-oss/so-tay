@@ -168,6 +168,24 @@ export function createNoteDraft(repo: Repo, initial: Note, isNew = false) {
       });
     },
 
+    /** Đưa một bản cũ trở lại, sau khi cất bản đang soạn. Trả về bản vừa bị thay, hoặc null nếu hỏng. */
+    async restore(version: Note): Promise<Note | null> {
+      await flush();
+      let replaced: Note | null = null;
+      await enqueue(async () => {
+        if (dirty) return;
+        const before = state.note;
+        const row = await repo.restoreVersion('notes', version);
+        base = row.updated_at;
+        lastSnapshot = Date.now();
+        edited = true;
+        stack.push(contentOf(version), { separate: true });
+        set({ note: row as Note });
+        replaced = before;
+      });
+      return replaced;
+    },
+
     /** Đưa vào thùng rác. Trả về false nếu ghi chú chưa từng được lưu. */
     async remove(): Promise<boolean> {
       await flush();
