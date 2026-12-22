@@ -7,6 +7,7 @@ import {
   formatMonth,
   monthOf,
   monthRange,
+  monthWeeks,
   todayLocal,
 } from './dates';
 
@@ -27,4 +28,15 @@ test('hiện ngày và giờ kiểu Việt Nam', () => {
 test('tên ngày và tháng để hiện', () => {
   expect(['2026-12-22', '2026-12-27', '2026-12-28'].map(formatDay)).toEqual(['T3 22/12', 'CN 27/12', 'T2 28/12']);
   expect(formatMonth('2026-12')).toBe('Tháng 12/2026');
+});
+
+test('lịch: tháng 02/2027 bắt đầu thứ Hai chỉ cần 4 hàng', () => {
+  const weeks = monthWeeks('2027-02');
+  expect(weeks).toHaveLength(4);
+  expect([weeks[0]![0], weeks[3]![6]]).toEqual(['2027-02-01', '2027-02-28']);
+});
+test('lịch: ô trống trước ngày 1 và sau ngày cuối, tuần bắt đầu thứ Hai', () => {
+  const weeks = monthWeeks('2026-12');
+  expect(weeks[0]).toEqual([null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  expect(weeks.at(-1)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null]);
 });

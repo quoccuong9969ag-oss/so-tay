@@ -1,5 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { ConnectPage } from '../features/connect/ConnectPage';
+import { BudgetsPage } from '../features/settings/BudgetsPage';
 import { CategoriesPage } from '../features/settings/CategoriesPage';
 import { ConnectionPage } from '../features/settings/ConnectionPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -48,6 +49,7 @@ function Main({ session }: { session: Session }) {
             <Route path="/ghi-chu/:id" element={<NoteEditor />} />
             <Route path="/cai-dat" element={<SettingsPage />} />
             <Route path="/cai-dat/danh-muc" element={<CategoriesPage />} />
+            <Route path="/cai-dat/ngan-sach" element={<BudgetsPage />} />
             <Route path="/cai-dat/ket-noi" element={<ConnectionPage />} />
             <Route path="/cai-dat/dung-luong" element={<StoragePage />} />
             <Route path="*" element={<Navigate to="/ghi-chu" replace />} />

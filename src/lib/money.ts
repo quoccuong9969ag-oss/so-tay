@@ -32,3 +32,19 @@ function toDigits(s: string): string | null {
 export function formatVnd(amount: number): string {
   return `${String(amount).replace(/\B(?=(\d{3})+$)/g, '.')} ₫`;
 }
+
+const UNITS: [size: number, name: string, decimals: number][] = [
+  [1e9, 'tỷ', 2],
+  [1e6, 'tr', 2],
+  [1e3, 'k', 1],
+];
+
+/** Rút gọn và làm tròn cho ô nhỏ: 1234567 -> "1,23tr". Nơi dùng phải có chỗ xem số đầy đủ. */
+export function formatShort(amount: number): string {
+  for (const [size, name, decimals] of UNITS) {
+    // Từ ba chữ số trở lên thì bỏ phần lẻ, để vừa một ô lịch trên điện thoại.
+    const value = Number((amount / size).toFixed(amount >= 100 * size ? 0 : decimals));
+    if (value >= 1) return `${String(value).replace('.', ',')}${name}`;
+  }
+  return String(amount);
+}

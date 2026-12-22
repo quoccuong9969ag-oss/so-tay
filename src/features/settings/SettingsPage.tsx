@@ -26,6 +26,9 @@ export function SettingsPage() {
         <Link to="/cai-dat/danh-muc">Danh mục thu chi</Link>
       </section>
       <section className="card">
+        <Link to="/cai-dat/ngan-sach">Ngân sách tháng</Link>
+      </section>
+      <section className="card">
         <Link to="/cai-dat/dung-luong">Dung lượng trên máy</Link>
       </section>
       <p className="muted">Sổ Tay {__APP_VERSION__}</p>

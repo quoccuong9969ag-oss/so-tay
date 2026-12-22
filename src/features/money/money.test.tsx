@@ -220,3 +220,54 @@ test('lịch sử của khoản: hiện "Số tiền: 45.000 ₫ → 54.000 ₫"
   await user.click(await screen.findByRole('button', { name: 'Hoàn tác' }));
   await vi.waitFor(async () => expect((await saved())?.amount).toBe(54_000));
 });
+
+const budget = (amount: number, category_id: string | null = null) =>
+  session.repo.putRow('budgets', { id: `b-${category_id}`, category_id, amount });
+
+test('ngân sách: hiện phần trăm, phần còn lại và cảnh báo bằng chữ', async () => {
+  await add({ amount: 780_000 });
+  await budget(1_000_000);
+  await budget(700_000, categoryId('Ăn uống'));
+  await budget(500_000, categoryId('Đi lại'));
+  show();
+  const total = await screen.findByRole('group', { name: 'Ngân sách tháng' });
+  expect(total.textContent).toMatch(/78%.*Còn 220\.000 ₫/);
+  const food = screen.getByRole('group', { name: 'Ngân sách Ăn uống' });
+  expect(food.textContent).toMatch(/112%.*Vượt 80\.000 ₫/);
+  // Danh mục chưa tới 80% thì không cần nhắc ở màn hình chính.
+  expect(screen.queryByRole('group', { name: 'Ngân sách Đi lại' })).toBeNull();
+});
+
+test('lịch: ô hiện tổng trong ngày, bấm vào thấy khoản và thêm được khoản cho ngày đó', async () => {
+  await add({ occurred_on: '2026-12-05', bucket: '2026-12' });
+  await add({ id: 't2', kind: 'income', category_id: categoryId('Lương'), amount: 15_000_000, occurred_on: '2026-12-05' });
+  show();
+  await user.click(button('Lịch'));
+  const cell = await screen.findByRole('button', { name: /^05\/12\/2026: thu 15\.000\.000 ₫, chi 45\.000 ₫/ });
+  expect(cell.textContent).toMatch(/\+15tr.*-45k/);
+  await user.click(cell);
+  expect(rows()).toHaveLength(2);
+  await user.click(button(/^06\/12\/2026/));
+  expect(rows()).toHaveLength(0);
+  await user.click(button('Thêm khoản ngày 06/12/2026'));
+  expect((await screen.findByLabelText<HTMLInputElement>('Ngày')).value).toBe('2026-12-06');
+});
+
+test('báo cáo: theo danh mục, so với tháng trước, bấm danh mục thì mở danh sách khoản', async () => {
+  await add({ amount: 300_000, note: 'phở' });
+  await add({ id: 't2', amount: 100_000, category_id: categoryId('Đi lại') });
+  await add({ id: 't3', amount: 500_000, occurred_on: '2026-11-03' });
+  show();
+  await user.click(button('Báo cáo'));
+  const food = await screen.findByRole('button', { name: /Ăn uống/ });
+  expect(food.textContent).toMatch(/75%/);
+  expect(food.textContent).toMatch(/300\.000 ₫/);
+  await vi.waitFor(() =>
+    expect(screen.getByText(/Chi ít hơn tháng trước 100\.000 ₫ \(20%\)/)).toBeDefined());
+  const year = screen.getByRole('table', { name: /12 tháng/, hidden: true });
+  expect(within(year).getAllByRole('row', { hidden: true })).toHaveLength(13);
+  await user.click(food);
+  await vi.waitFor(() => expect(rows()).toHaveLength(1));
+  await user.click(button(/Bỏ lọc Ăn uống/));
+  expect(rows()).toHaveLength(2);
+});

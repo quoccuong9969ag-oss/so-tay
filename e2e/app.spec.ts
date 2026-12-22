@@ -75,7 +75,7 @@ test('ngắt kết nối thì về màn hình đầu, máy không còn token', a
 test('trang không cuộn ngang trên điện thoại', async ({ page, context }) => {
   await serveFakeGitHub(context);
   await connectAndOpen(page);
-  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'thu-chi', 'cai-dat', 'cai-dat/danh-muc', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
+  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'thu-chi', 'cai-dat', 'cai-dat/danh-muc', 'cai-dat/ngan-sach', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
     await page.goto(`./#/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(

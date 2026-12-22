@@ -452,10 +452,10 @@ summarize(rows: Transaction[]): { income: number; expense: number; balance: numb
 
 **Tạo ra:** `budgetProgress(limit: number, spent: number): { percent: number; left: number; level: 'ok' | 'warn' | 'over' }`
 
-- [ ] **Bước 1:** Test: chi 79% → `ok`; 80% → `warn`; đúng 100% → `warn`, còn 0; 101% → `over`, `left` âm. Lịch: tháng 02/2027 bắt đầu thứ Hai chỉ cần 4 hàng.
-- [ ] **Bước 2:** Ngân sách tổng và theo danh mục chi, áp dụng cho mọi tháng.
-- [ ] **Bước 3:** Lịch tháng: mỗi ô hiện tổng thu và chi trong ngày, bấm vào thì mở danh sách và thêm khoản cho ngày đó.
-- [ ] **Bước 4:** Báo cáo: chi theo danh mục (thanh ngang kèm số tiền và %), thu và chi 12 tháng gần nhất, so với tháng trước. Vẽ bằng SVG/CSS. Bấm danh mục thì mở danh sách khoản. Commit `feat: ngân sách, lịch, báo cáo`.
+- [x] **Bước 1:** Test: chi 79% → `ok`; 80% → `warn`; đúng 100% → `warn`, còn 0; 101% → `over`, `left` âm. Lịch: tháng 02/2027 bắt đầu thứ Hai chỉ cần 4 hàng.
+- [x] **Bước 2:** Ngân sách tổng và theo danh mục chi, áp dụng cho mọi tháng.
+- [x] **Bước 3:** Lịch tháng: mỗi ô hiện tổng thu và chi trong ngày, bấm vào thì mở danh sách và thêm khoản cho ngày đó.
+- [x] **Bước 4:** Báo cáo: chi theo danh mục (thanh ngang kèm số tiền và %), thu và chi 12 tháng gần nhất, so với tháng trước. Vẽ bằng SVG/CSS. Bấm danh mục thì mở danh sách khoản. Commit `feat: ngân sách, lịch, báo cáo`.
 
 ### Task 11: Xuất dữ liệu, phát hành, nghiệm thu 1.0
 
