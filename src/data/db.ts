@@ -6,7 +6,9 @@ import type {
   FileEntry,
   HistoryEntry,
   MetaEntry,
+  MonthPart,
   Note,
+  NoteStub,
   OutboxEntry,
   Row,
   TableName,
@@ -21,6 +23,8 @@ export class AppDb extends Dexie {
   declare outbox: Table<OutboxEntry, [TableName, string]>;
   declare history: Table<HistoryEntry, string>;
   declare files: Table<FileEntry, string>;
+  declare stubs: Table<NoteStub, string>;
+  declare months: Table<MonthPart, [string, string]>;
   declare conflicts: Table<ConflictEntry, string>;
   declare meta: Table<MetaEntry, string>;
 
@@ -36,7 +40,7 @@ export class AppDb extends Dexie {
       files: 'path',
       conflicts: 'path',
       stubs: 'id, updated_at',
-      months: 'month',
+      months: '[path+month], month',
       meta: 'key',
     });
   }

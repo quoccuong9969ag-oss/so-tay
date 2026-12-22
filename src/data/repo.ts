@@ -1,4 +1,5 @@
 import { monthOf } from '../lib/dates';
+import { pathOf } from '../sync/codec';
 import { type AppDb, db as appDb } from './db';
 import * as history from './history';
 import { sameContent } from './rows';
@@ -22,8 +23,12 @@ export function createRepo(db: AppDb) {
     change: (old: Row | undefined) => Change | null,
   ): Promise<Row | undefined> {
     const rows = db.rows(table);
-    const result = await db.transaction('rw', rows, db.history, db.outbox, async () => {
+    const result = await db.transaction('rw', [rows, db.history, db.outbox, db.files, db.stubs], async () => {
       const old = await rows.get(id);
+      // Sửa khi chưa có nội dung đầy đủ thì sẽ ghi đè mất phần chưa tải.
+      if (!old && table === 'notes' && (await db.stubs.get(id))) {
+        throw new Error('Ghi chú này chưa được tải về máy');
+      }
       const next = change(old);
       if (!next || (old && sameContent(old, next.row))) return { row: old, changed: false };
 
@@ -35,10 +40,18 @@ export function createRepo(db: AppDb) {
       }
       await rows.put(row);
       await db.outbox.put({ table, id });
+      await markUsed(pathOf(table, row));
       return { row, changed: true };
     });
     if (result.changed) notify();
     return result.row;
+  }
+
+  async function markUsed(path: string): Promise<void> {
+    const file = await db.files.get(path);
+    if (!file) return;
+    const state = file.state === 'none' ? 'partial' : file.state;
+    await db.files.put({ ...file, state, last_used_at: Date.now() });
   }
 
   function mustExist(row: Row | undefined, table: TableName, id: string): Row {
@@ -65,6 +78,8 @@ export function createRepo(db: AppDb) {
           ...(table === 'transactions' && {
             bucket:
               (old as Transaction | undefined)?.bucket ??
+              // Khoản cũ mà máy đã dọn: theo file cũ, nếu không nó sẽ có ở hai file.
+              (draft as Partial<Transaction>).bucket ??
               monthOf((draft as unknown as Transaction).occurred_on),
           }),
           created_at: old?.created_at ?? Date.now(),
