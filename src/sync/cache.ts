@@ -118,9 +118,12 @@ export function createCache(db: AppDb, remote: Remote) {
       });
     },
 
-    /** Tải mọi thứ còn thiếu. Ném lỗi nếu không tải được đủ. */
-    async loadAll(onProgress?: (done: number, total: number) => void): Promise<void> {
-      const files = await db.files.toArray();
+    /** Tải mọi file còn thiếu có đường dẫn bắt đầu bằng `prefix`. Ném lỗi nếu không tải được đủ. */
+    async loadAll(
+      onProgress?: (done: number, total: number) => void,
+      prefix = '',
+    ): Promise<void> {
+      const files = (await db.files.toArray()).filter((f) => f.path.startsWith(prefix));
       const bad = files.filter((f) => f.state === 'bad').map((f) => f.path);
       if (bad.length > 0) throw new BadFileError(bad.join(', '));
       await openAll(files.filter(isAway).map((f) => f.path), onProgress);

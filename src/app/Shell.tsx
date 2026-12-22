@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { daysUntilExpiry } from '../features/connect/connection';
 import { useSession, useSyncStatus } from './sessionContext';
+import { Toast } from './Toast';
 
 const REMIND_DAYS = 14;
 
@@ -17,6 +18,7 @@ export function Shell() {
         <TokenNotice />
         <Outlet />
       </main>
+      <Toast />
       <nav className="tabs" aria-label="Chính">
         {TABS.map(({ to, label, icon }) => (
           <NavLink key={to} to={to}>

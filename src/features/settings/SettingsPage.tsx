@@ -5,6 +5,7 @@ import { useSession } from '../../app/sessionContext';
 import { loadTheme, saveTheme, type Theme } from '../../app/theme';
 import { formatDate } from '../../lib/dates';
 import { disconnect, unsentCount } from '../connect/connection';
+import { OfflineReady } from './OfflineReady';
 import { SyncStatus } from './SyncStatus';
 
 const THEMES: [Theme, string][] = [
@@ -18,6 +19,7 @@ export function SettingsPage() {
     <div className="stack">
       <h1>Cài đặt</h1>
       <SyncStatus />
+      <OfflineReady />
       <ConnectionCard />
       <ThemeCard />
       <section className="card">
