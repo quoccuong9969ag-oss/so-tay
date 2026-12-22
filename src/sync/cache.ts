@@ -66,7 +66,17 @@ export function createCache(db: AppDb, remote: Remote) {
     });
   }
 
+  /** Các khoản có đủ nội dung trên máy của một tháng, tính theo `occurred_on`. */
+  const monthRows = (month: string): Promise<Transaction[]> =>
+    db.transactions
+      .where('occurred_on')
+      .between(`${month}-00`, `${month}-99`)
+      .filter((r) => r.deleted_at === null)
+      .toArray();
+
   return {
+    monthRows,
+
     /** Mở một ghi chú, tải về nếu đã dọn. */
     async openNote(id: string): Promise<Loaded<Note>> {
       try {
@@ -81,20 +91,14 @@ export function createCache(db: AppDb, remote: Remote) {
 
     /** Mọi khoản có `occurred_on` trong tháng, tải về các file còn thiếu. */
     async openMonth(month: string): Promise<Loaded<Transaction[]>> {
-      const inMonth = () =>
-        db.transactions
-          .where('occurred_on')
-          .between(`${month}-00`, `${month}-99`)
-          .filter((r) => r.deleted_at === null)
-          .toArray();
       try {
         const away = (await db.months.where('month').equals(month).toArray()).map((p) => p.path);
-        const here = (await inMonth()).map((r) => `transactions/${r.bucket}.json`);
+        const here = (await monthRows(month)).map((r) => `transactions/${r.bucket}.json`);
         await openAll([...new Set([...away, ...here])]);
       } catch (e) {
         return failed(e);
       }
-      return { state: 'ready', value: await inMonth() };
+      return { state: 'ready', value: await monthRows(month) };
     },
 
     /** Mọi ghi chú, mới sửa trước. Ghi chú đã dọn thì là bản rút gọn. */
