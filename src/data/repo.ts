@@ -1,14 +1,11 @@
 import { monthOf } from '../lib/dates';
-import { canonicalJson } from '../lib/json';
 import { type AppDb, db as appDb } from './db';
 import * as history from './history';
+import { sameContent } from './rows';
 import { defaultCategories } from './seed';
 import type { Draft, HistoryEntry, Row, RowMap, TableName, Transaction } from './types';
 
 type Change = { row: Row; reason: HistoryEntry['reason']; snapshot?: boolean };
-
-const sameContent = (a: Row, b: Row) =>
-  canonicalJson({ ...a, updated_at: 0 }) === canonicalJson({ ...b, updated_at: 0 });
 
 /** Mọi thay đổi dữ liệu trên máy đều đi qua đây, để không thiếu outbox hay lịch sử. */
 export function createRepo(db: AppDb) {

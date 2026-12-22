@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
+    "smoke": "vitest run --config e2e/smoke.config.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {

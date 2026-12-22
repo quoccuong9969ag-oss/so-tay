@@ -330,14 +330,14 @@ class StaleHeadError extends Error {}  class AuthError extends Error {}
 class RateLimitError extends Error { retryAt: number }
 createGitHubRemote(cfg: { owner: string; repo: string; token: string }): Remote;
 type SyncStatus = { state: 'idle'|'syncing'|'offline'|'waiting'|'error'|'needs-token'|'needs-update';
-  pending: number; lastSyncedAt: number | null; progress?: { done: number; total: number }; message?: string };
+  pending: number; lastSyncedAt: number | null; progress?: { done: number; total: number }; message?: string; retryAt?: number };
 createSyncEngine(db: AppDb, remote: Remote): { sync(): Promise<void>; getStatus(): SyncStatus;
   subscribe(cb: (s: SyncStatus) => void): () => void };
 startScheduler(engine): () => void;
 ```
 
-- [ ] **Bước 1:** Viết `FakeRemote`: lưu cây file theo commit, `commit()` ném `StaleHeadError` khi `parent` không phải đầu nhánh, có móc để chèn thao tác giữa các bước.
-- [ ] **Bước 2:** Viết test engine với hai DB A và B dùng chung một `FakeRemote`, thấy FAIL:
+- [x] **Bước 1:** Viết `FakeRemote`: lưu cây file theo commit, `commit()` ném `StaleHeadError` khi `parent` không phải đầu nhánh, có móc để chèn thao tác giữa các bước.
+- [x] **Bước 2:** Viết test engine với hai DB A và B dùng chung một `FakeRemote`, thấy FAIL:
   - `A thêm, B nhận`; `A xóa, B cũng thấy đã xóa`.
   - `A và B cùng thêm khoản trong một tháng, đẩy cùng lúc: cả hai khoản đều còn ở hai máy`.
   - `A và B cùng sửa một ghi chú offline: bản sau thắng ở cả hai máy, bản thua nằm trong lịch sử máy đã viết nó và trong conflicts/ trên GitHub`.
@@ -348,8 +348,8 @@ startScheduler(engine): () => void;
   - `một file hỏng: file khác vẫn đồng bộ, file hỏng không bị ghi đè`.
   - `StaleHeadError 5 lần: dừng, giữ outbox`; `AuthError: needs-token, dữ liệu còn nguyên`; `schema mới hơn: needs-update, không ghi gì`.
   - `gọi sync() 5 lần cùng lúc: tối đa 2 lượt chạy`.
-- [ ] **Bước 3:** Viết test `github.ts` với `fetch` giả: header `Authorization: Bearer`, `cache: 'no-store'` khi đọc; tiếng Việt qua base64 không hỏng; `truncated: true` → báo lỗi, không coi là file bị xóa; 422 khi PATCH → `StaleHeadError`; 401 → `AuthError`; 403 kèm `X-RateLimit-Remaining: 0` hoặc `Retry-After` → `RateLimitError`; body luôn có `force: false`; token không xuất hiện trong bất kỳ thông báo lỗi nào.
-- [ ] **Bước 4:** Cài đặt. Tải blob tối đa 6 luồng, có tiến độ. Lần đầu tạo `meta.json`. Thông điệp commit chỉ là `sync: <số> thay đổi`, không chứa nội dung.
+- [x] **Bước 3:** Viết test `github.ts` với `fetch` giả: header `Authorization: Bearer`, `cache: 'no-store'` khi đọc; tiếng Việt qua base64 không hỏng; `truncated: true` → báo lỗi, không coi là file bị xóa; 422 khi PATCH → `StaleHeadError`; 401 → `AuthError`; 403 kèm `X-RateLimit-Remaining: 0` hoặc `Retry-After` → `RateLimitError`; body luôn có `force: false`; token không xuất hiện trong bất kỳ thông báo lỗi nào.
+- [x] **Bước 4:** Cài đặt. Tải blob tối đa 6 luồng, có tiến độ. Lần đầu tạo `meta.json`. Thông điệp commit chỉ là `sync: <số> thay đổi`, không chứa nội dung.
 - [ ] **Bước 5: DỪNG: thử với GitHub thật.** `e2e/smoke.ts` đọc biến môi trường do chủ dự án tự đặt, trên một repo private **thử nghiệm** với token riêng: ghi, đọc lại, tạo xung đột thật, xem phiên bản cũ. Đạt mới làm tiếp, vì cả app dựa vào phần này. Commit `feat: đồng bộ GitHub`.
 
 ### Task 5: Dọn dữ liệu trên máy sau 3 ngày
