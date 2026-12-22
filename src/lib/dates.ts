@@ -50,3 +50,16 @@ export function formatDay(date: string): string {
   const weekday = new Date(y, m - 1, Number(date.slice(8))).getDay();
   return `${weekday === 0 ? 'CN' : `T${weekday + 1}`} ${date.slice(8)}/${date.slice(5, 7)}`;
 }
+
+/** Các tuần của tháng, bắt đầu từ thứ Hai. Ô không thuộc tháng là null. */
+export function monthWeeks(month: string): (string | null)[][] {
+  const [y, m] = splitMonth(month);
+  const blanks = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const lastDay = new Date(y, m, 0).getDate();
+  return Array.from({ length: Math.ceil((blanks + lastDay) / 7) }, (_, week) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const day = week * 7 + i - blanks + 1;
+      return day >= 1 && day <= lastDay ? `${month}-${pad(day)}` : null;
+    }),
+  );
+}
