@@ -2,7 +2,10 @@ import { Dexie, type Table } from 'dexie';
 import type {
   Budget,
   Category,
+  ConflictEntry,
+  FileEntry,
   HistoryEntry,
+  MetaEntry,
   Note,
   OutboxEntry,
   Row,
@@ -17,6 +20,9 @@ export class AppDb extends Dexie {
   declare notes: Table<Note, string>;
   declare outbox: Table<OutboxEntry, [TableName, string]>;
   declare history: Table<HistoryEntry, string>;
+  declare files: Table<FileEntry, string>;
+  declare conflicts: Table<ConflictEntry, string>;
+  declare meta: Table<MetaEntry, string>;
 
   constructor(name = 'so-tay') {
     super(name);
@@ -28,6 +34,7 @@ export class AppDb extends Dexie {
       outbox: '[table+id]',
       history: 'hid, [table+row_id+saved_at], saved_at',
       files: 'path',
+      conflicts: 'path',
       stubs: 'id, updated_at',
       months: 'month',
       meta: 'key',

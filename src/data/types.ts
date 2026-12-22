@@ -77,3 +77,23 @@ export interface OutboxEntry {
   table: TableName;
   id: string;
 }
+
+/** Tình trạng một file trên GitHub, theo lần đồng bộ gần nhất. */
+export interface FileEntry {
+  path: string;
+  /** SHA của nội dung đã hợp nhất vào máy. */
+  sha: string;
+  /** bad: không đọc được, nên không gửi gì vào file này. */
+  state: 'full' | 'bad';
+}
+
+/** Bản thua khi hai máy sửa trùng nhau, chờ gửi lên `conflicts/`. */
+export interface ConflictEntry {
+  path: string;
+  text: string;
+}
+
+export interface MetaEntry {
+  key: string;
+  value: unknown;
+}

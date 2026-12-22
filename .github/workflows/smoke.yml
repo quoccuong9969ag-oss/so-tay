@@ -1,0 +1,24 @@
+# Chỉ chạy khi chủ repo bấm nút. Ghi dữ liệu bịa vào một repo private dùng để thử.
+name: Thử với GitHub thật
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke
+        env:
+          SMOKE_OWNER: ${{ github.repository_owner }}
+          SMOKE_REPO: ${{ secrets.SMOKE_REPO }}
+          SMOKE_TOKEN: ${{ secrets.SMOKE_TOKEN }}

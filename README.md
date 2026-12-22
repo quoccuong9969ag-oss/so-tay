@@ -17,6 +17,12 @@ npm run build
 Mỗi lần nhánh `main` thay đổi, GitHub Actions kiểm tra rồi phát hành app lên GitHub Pages.
 Kiểm tra lỗi thì không phát hành.
 
+## Thử đồng bộ với GitHub thật
+
+Workflow "Thử với GitHub thật" ghi dữ liệu bịa vào một repo private riêng để thử, tên phải kết
+thúc bằng `-thu`. Workflow cần hai secret trong repo này: `SMOKE_REPO` là tên repo thử,
+`SMOKE_TOKEN` là token chỉ có quyền Contents đọc/ghi trên repo thử đó.
+
 ## Bảo mật
 
 - Repo này công khai. Không commit token, dữ liệu thật hay ảnh chụp có dữ liệu thật.

@@ -1,0 +1,101 @@
+import { gitBlobSha } from './codec';
+import { type Remote, StaleHeadError } from './remote';
+
+type Op = 'head' | 'tree' | 'blob' | 'commit' | 'committed';
+interface Commit {
+  parent: string | null;
+  files: Map<string, string>;
+  message: string;
+  date: number;
+}
+
+/** GitHub giả lập trong bộ nhớ, chỉ dùng trong test. */
+export class FakeRemote implements Remote {
+  readonly commits = new Map<string, Commit>();
+  readonly calls: string[] = [];
+  /** Chạy trước mỗi thao tác; 'committed' chạy sau khi đã ghi xong. Ném lỗi để giả lập sự cố. */
+  hook: (op: Op, arg: string) => void | Promise<void> = () => {};
+  private current = 'c0';
+  private readonly blobs = new Map<string, string>();
+
+  constructor() {
+    const files = new Map([['README.md', '# data\n']]);
+    this.commits.set('c0', { parent: null, files, message: 'Initial commit', date: 0 });
+  }
+
+  get files(): Map<string, string> {
+    return this.commits.get(this.current)!.files;
+  }
+
+  /** Giả lập ai đó sửa thẳng trên GitHub. null là xóa file. */
+  edit(path: string, text: string | null): void {
+    const files = new Map(this.files);
+    if (text === null) files.delete(path);
+    else files.set(path, text);
+    this.append(files, 'sửa tay');
+  }
+
+  count(op: Op): number {
+    return this.calls.filter((c) => c === op).length;
+  }
+
+  private append(files: Map<string, string>, message: string): string {
+    const id = `c${this.commits.size}`;
+    this.commits.set(id, { parent: this.current, files, message, date: this.commits.size * 1000 });
+    this.current = id;
+    return id;
+  }
+
+  private async on(op: Op, arg = ''): Promise<void> {
+    this.calls.push(op);
+    await this.hook(op, arg);
+  }
+
+  check() {
+    return Promise.resolve({ isPrivate: true });
+  }
+
+  async head() {
+    await this.on('head');
+    return this.current;
+  }
+
+  async tree(commit: string) {
+    await this.on('tree', commit);
+    const out = new Map<string, string>();
+    for (const [path, text] of this.commits.get(commit)!.files) {
+      const sha = await gitBlobSha(text);
+      this.blobs.set(sha, text);
+      out.set(path, sha);
+    }
+    return out;
+  }
+
+  async blob(sha: string) {
+    await this.on('blob', sha);
+    return this.blobs.get(sha)!;
+  }
+
+  async commit(parent: string, files: Map<string, string>, message: string) {
+    await this.on('commit', parent);
+    if (parent !== this.current) throw new StaleHeadError();
+    const id = this.append(new Map([...this.files, ...files]), message);
+    await this.on('committed', id);
+    return id;
+  }
+
+  versions(path: string) {
+    const out: { commit: string; date: number }[] = [];
+    for (let id: string | null = this.current; id !== null; ) {
+      const c: Commit = this.commits.get(id)!;
+      const before = c.parent === null ? undefined : this.commits.get(c.parent)!.files.get(path);
+      if (c.files.get(path) !== before) out.push({ commit: id, date: c.date });
+      id = c.parent;
+    }
+    return Promise.resolve(out);
+  }
+
+  fileAt(path: string, commit: string) {
+    return Promise.resolve(this.commits.get(commit)?.files.get(path) ?? null);
+  }
+}
