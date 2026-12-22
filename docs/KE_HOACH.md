@@ -392,11 +392,11 @@ Khoản đã sửa ngày có thể nằm ở file của tháng khác. `months` v
 - [x] **Bước 2:** Màn hình kết nối: tài khoản, tên repo dữ liệu, token (ô che), ngày hết hạn (không bắt buộc). Kéo dữ liệu xong mới `seedCategories`. Còn 14 ngày trước hạn thì nhắc tạo token mới. Cho thay token mà không mất dữ liệu. Gọi `navigator.storage.persist()`.
 - [x] **Bước 3:** PWA: `display: standalone`, tên `Sổ Tay`, `scope` và `start_url` là `/so-tay/`, icon 192/512/maskable và `apple-touch-icon` 180px. Lưu sẵn toàn bộ giao diện, **không** lưu phản hồi `api.github.com`. `registerType: 'prompt'`, có bản mới thì hiện "Có bản mới – Tải lại".
 - [x] **Bước 4:** Khung giao diện theo A4, sáng/tối theo hệ thống và chọn tay được, chữ hệ thống, một màu nhấn, số tiền `tabular-nums`. Trang Dung lượng dùng `navigator.storage.estimate()`.
-- [ ] **Bước 5:** Playwright: ngắt mạng, tải lại trang → app và dữ liệu vẫn hiện. **DỪNG:** chủ dự án cài lên iPhone và kết nối trong **app đã cài** (kho của app tách với Safari). Commit `feat: kết nối và PWA`.
+- [x] **Bước 5:** Playwright: ngắt mạng, tải lại trang → app và dữ liệu vẫn hiện. **DỪNG:** chủ dự án cài lên iPhone và kết nối trong **app đã cài** (kho của app tách với Safari). Commit `feat: kết nối và PWA`.
 
 ### Task 7: Ghi chú và hoàn tác khi soạn
 
-**File:** `src/features/notes/{NotesPage,NoteCard,NoteEditor,ChecklistEditor,TrashPage}.tsx`, `src/features/notes/{filter,undoStack,useAutosave}.ts`, `src/app/Toast.tsx`.
+**File:** `src/features/notes/{NotesPage,NoteCard,NoteEditor,ChecklistEditor,AutoTextarea,TrashPage}.tsx`, `src/features/notes/{filter,undoStack,noteDraft,colors}.ts` (`noteDraft` lo tự lưu và chọn bản khi hai máy cùng sửa), `src/app/Toast.tsx`.
 
 **Tạo ra:**
 ```ts
@@ -408,11 +408,11 @@ createUndoStack(initial: Content, max?: number): {           // mặc định 20
 showUndo(message: string, undo: () => Promise<void>): void                           // 6 giây
 ```
 
-- [ ] **Bước 1:** Test tìm và lọc: `tìm "di cho" ra "Đi chợ"`; `tìm được chữ trong checklist và nhãn`; `lưu trữ và thùng rác không lẫn vào danh sách chính`; `ghi chú đã dọn vẫn hiện trong danh sách và tìm được theo tiêu đề`; `tìm toàn bộ nội dung thấy chữ ở cuối ghi chú đã dọn`.
-- [ ] **Bước 2:** Test hoàn tác: `gõ liền một mạch là một bước, ngừng 500 ms hoặc xuống dòng là bước mới`; `chọn một dòng rồi dán đè là một bước riêng, ↶ trả lại dòng cũ`; `tích, xóa, kéo mục checklist và đổi kiểu đều hoàn tác được`; `sau ↶ mà gõ tiếp thì ↷ bị xóa`; `xóa hoặc lưu trữ ghi chú rồi bấm Hoàn tác trên thanh báo thì ghi chú trở lại y nguyên`; `đang gõ dở bộ gõ tiếng Việt (compositionstart → compositionend) không tạo bước giữa chừng`.
-- [ ] **Bước 3:** Test tự lưu: `rời màn hình trước 500 ms vẫn lưu`; `ghi đè rồi đóng app ngay: mở lại, bản cũ có trong lịch sử`; `ghi chú mới còn trống thì không lưu`; `đồng bộ về khi đang gõ không làm mất chữ hay nhảy con trỏ`.
-- [ ] **Bước 4:** Cài đặt: 10 màu nền đạt tương phản ở cả sáng và tối, nhãn, ghim, lưu trữ, thùng rác (không tự xóa), dạng lưới/danh sách. Checklist: Enter thêm dòng, Backspace ở dòng trống xóa dòng, kéo để sắp xếp, mục đã xong dồn xuống dưới.
-- [ ] **Bước 5:** Đang soạn mà có bản mới từ máy khác: giữ nội dung đang soạn, hiện "Ghi chú này vừa được sửa ở thiết bị khác" với **Giữ bản này** / **Lấy bản kia**; bản không chọn được cất vào lịch sử. Commit `feat: ghi chú`.
+- [x] **Bước 1:** Test tìm và lọc: `tìm "di cho" ra "Đi chợ"`; `tìm được chữ trong checklist và nhãn`; `lưu trữ và thùng rác không lẫn vào danh sách chính`; `ghi chú đã dọn vẫn hiện trong danh sách và tìm được theo tiêu đề`; `tìm toàn bộ nội dung thấy chữ ở cuối ghi chú đã dọn`.
+- [x] **Bước 2:** Test hoàn tác: `gõ liền một mạch là một bước, ngừng 500 ms hoặc xuống dòng là bước mới`; `chọn một dòng rồi dán đè là một bước riêng, ↶ trả lại dòng cũ`; `tích, xóa, kéo mục checklist và đổi kiểu đều hoàn tác được`; `sau ↶ mà gõ tiếp thì ↷ bị xóa`; `xóa hoặc lưu trữ ghi chú rồi bấm Hoàn tác trên thanh báo thì ghi chú trở lại y nguyên`; `đang gõ dở bộ gõ tiếng Việt (compositionstart → compositionend) không tạo bước giữa chừng`.
+- [x] **Bước 3:** Test tự lưu: `rời màn hình trước 500 ms vẫn lưu`; `ghi đè rồi đóng app ngay: mở lại, bản cũ có trong lịch sử`; `ghi chú mới còn trống thì không lưu`; `đồng bộ về khi đang gõ không làm mất chữ hay nhảy con trỏ`.
+- [x] **Bước 4:** Cài đặt: 10 màu nền đạt tương phản ở cả sáng và tối, nhãn, ghim, lưu trữ, thùng rác (không tự xóa), dạng lưới/danh sách. Checklist: Enter thêm dòng, Backspace ở dòng trống xóa dòng, kéo để sắp xếp, mục đã xong dồn xuống dưới.
+- [x] **Bước 5:** Đang soạn mà có bản mới từ máy khác: giữ nội dung đang soạn, hiện "Ghi chú này vừa được sửa ở thiết bị khác" với **Giữ bản này** / **Lấy bản kia**; bản không chọn được cất vào lịch sử. Commit `feat: ghi chú`.
 
 ### Task 8: Lịch sử phiên bản
 

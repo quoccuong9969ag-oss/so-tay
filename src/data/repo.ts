@@ -6,7 +6,11 @@ import { sameContent } from './rows';
 import { defaultCategories } from './seed';
 import type { Draft, HistoryEntry, Row, RowMap, TableName, Transaction } from './types';
 
-type Change = { row: Row; reason: HistoryEntry['reason']; snapshot?: boolean };
+type Change = {
+  row: Row;
+  reason: HistoryEntry['reason'];
+  snapshot?: boolean | ((old: Row) => boolean);
+};
 
 /** Mọi thay đổi dữ liệu trên máy đều đi qua đây, để không thiếu outbox hay lịch sử. */
 export function createRepo(db: AppDb) {
@@ -35,7 +39,8 @@ export function createRepo(db: AppDb) {
       // Luôn tăng, kể cả khi đồng hồ lùi: bản sửa sau phải thắng khi đồng bộ.
       const updated_at = Math.max(Date.now(), (old?.updated_at ?? 0) + 1, next.row.updated_at + 1);
       const row = { ...next.row, updated_at };
-      if (old && next.snapshot !== false) {
+      const { snapshot = true } = next;
+      if (old && (typeof snapshot === 'function' ? snapshot(old) : snapshot)) {
         await history.addHistory(db, table, old, next.reason, updated_at);
       }
       await rows.put(row);
@@ -60,18 +65,21 @@ export function createRepo(db: AppDb) {
   }
 
   return {
-    /** Thêm hoặc sửa. Dòng đã xóa thì vẫn ở trạng thái đã xóa; dùng `undelete` để lấy lại. */
+    /**
+     * Thêm hoặc sửa. Dòng đã xóa thì vẫn ở trạng thái đã xóa; dùng `undelete` để lấy lại.
+     * `snapshot`: có cất bản cũ vào lịch sử không; hàm thì được gọi với đúng bản sắp bị thay.
+     */
     async putRow<K extends TableName>(
       table: K,
       draft: Draft<RowMap[K]>,
-      opts: { snapshot?: boolean } = {},
+      opts: { snapshot?: boolean | ((old: RowMap[K]) => boolean) } = {},
     ): Promise<RowMap[K]> {
       if ('amount' in draft && !(Number.isSafeInteger(draft.amount) && Number(draft.amount) >= 0)) {
         throw new Error('Số tiền phải là số nguyên không âm');
       }
       const row = await write(table, draft.id, (old) => ({
         reason: 'edit',
-        snapshot: opts.snapshot,
+        snapshot: opts.snapshot as Change['snapshot'],
         row: {
           ...old, // giữ cả trường lạ do bản app mới hơn thêm vào
           ...draft,
@@ -90,28 +98,31 @@ export function createRepo(db: AppDb) {
       return row as RowMap[K];
     },
 
-    async softDelete(table: TableName, id: string): Promise<void> {
-      await write(table, id, (old) => {
+    async softDelete(table: TableName, id: string): Promise<Row> {
+      const result = await write(table, id, (old) => {
         const row = mustExist(old, table, id);
         return row.deleted_at === null
           ? { row: { ...row, deleted_at: Date.now() }, reason: 'delete' }
           : null;
       });
+      return result!;
     },
 
-    async undelete(table: TableName, id: string): Promise<void> {
-      await write(table, id, (old) => ({
+    async undelete(table: TableName, id: string): Promise<Row> {
+      const result = await write(table, id, (old) => ({
         row: { ...mustExist(old, table, id), deleted_at: null },
         reason: 'restore',
       }));
+      return result!;
     },
 
     /** Đưa một bản cũ trở lại. Bản hiện tại được cất vào lịch sử trước. */
-    async restoreVersion(table: TableName, version: Row): Promise<void> {
-      await write(table, version.id, () => ({
+    async restoreVersion(table: TableName, version: Row): Promise<Row> {
+      const result = await write(table, version.id, () => ({
         row: { ...version, deleted_at: null },
         reason: 'restore',
       }));
+      return result!;
     },
 
     /** Thêm các danh mục mặc định còn thiếu; không đụng tới danh mục đã sửa hoặc đã xóa. */

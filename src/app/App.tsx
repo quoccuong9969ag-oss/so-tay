@@ -4,6 +4,9 @@ import { ConnectionPage } from '../features/settings/ConnectionPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { StoragePage } from '../features/settings/StoragePage';
 import type { AppDb } from '../data/db';
+import { NoteEditor } from '../features/notes/NoteEditor';
+import { NotesPage } from '../features/notes/NotesPage';
+import { TrashPage } from '../features/notes/TrashPage';
 import { Shell } from './Shell';
 import type { Session } from './session';
 import { SessionContext } from './sessionContext';
@@ -37,7 +40,10 @@ function Main({ session }: { session: Session }) {
         <Routes>
           <Route element={<Shell />}>
             <Route path="/thu-chi" element={<Soon title="Thu chi" />} />
-            <Route path="/ghi-chu" element={<Soon title="Ghi chú" />} />
+            <Route path="/ghi-chu" element={<NotesPage key="active" view="active" />} />
+            <Route path="/ghi-chu/luu-tru" element={<NotesPage key="archived" view="archived" />} />
+            <Route path="/ghi-chu/thung-rac" element={<TrashPage />} />
+            <Route path="/ghi-chu/:id" element={<NoteEditor />} />
             <Route path="/cai-dat" element={<SettingsPage />} />
             <Route path="/cai-dat/ket-noi" element={<ConnectionPage />} />
             <Route path="/cai-dat/dung-luong" element={<StoragePage />} />

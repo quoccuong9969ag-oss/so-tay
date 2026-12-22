@@ -69,7 +69,7 @@ test('ngắt kết nối thì về màn hình đầu, máy không còn token', a
 test('trang không cuộn ngang trên điện thoại', async ({ page, context }) => {
   await serveFakeGitHub(context);
   await connect(page);
-  for (const path of ['ghi-chu', 'cai-dat', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
+  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'cai-dat', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
     await page.goto(`./#/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(
@@ -77,4 +77,49 @@ test('trang không cuộn ngang trên điện thoại', async ({ page, context }
     );
     expect(overflow, path).toBeLessThanOrEqual(0);
   }
+});
+
+test('viết ghi chú lúc mất mạng, tải lại vẫn còn, có mạng thì tự gửi', async ({ page, context }) => {
+  const { remote } = await serveFakeGitHub(context);
+  await connect(page);
+  await page.getByRole('link', { name: 'Cài đặt' }).click();
+  await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
+  await expect(page.getByText(/App đã lưu vào máy/)).toBeVisible();
+  await page.getByRole('link', { name: 'Ghi chú' }).click();
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await page.getByLabel('Tiêu đề').fill('Đi chợ');
+  await page.getByLabel('Nội dung').fill('Gạo');
+  await page.getByRole('button', { name: /Xong/ }).click();
+  await page.reload();
+  await expect(page.getByText('Đi chợ')).toBeVisible();
+
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect
+    .poll(() => [...remote.files.keys()].filter((p) => p.startsWith('notes/')).length)
+    .toBe(1);
+});
+
+test('kéo để sắp xếp checklist, rồi hoàn tác', async ({ page, context }) => {
+  await serveFakeGitHub(context);
+  await connect(page);
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await page.getByLabel('Nội dung').fill('Gạo\nTrứng\nSữa');
+  await page.getByRole('button', { name: 'Đổi thành checklist' }).click();
+  const texts = () =>
+    page.getByLabel('Nội dung mục').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
+  await expect.poll(texts).toEqual(['Gạo', 'Trứng', 'Sữa']);
+
+  const from = (await page.getByRole('button', { name: 'Kéo để sắp xếp: Gạo' }).boundingBox())!;
+  const to = (await page.getByRole('button', { name: 'Kéo để sắp xếp: Sữa' }).boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y + 15, { steps: 5 });
+  await page.mouse.move(to.x + 20, to.y + 40);
+  await page.mouse.up();
+  await expect.poll(texts).toEqual(['Trứng', 'Sữa', 'Gạo']);
+  await page.getByRole('button', { name: 'Hoàn tác' }).click();
+  await expect.poll(texts).toEqual(['Gạo', 'Trứng', 'Sữa']);
 });
