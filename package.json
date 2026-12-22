@@ -15,7 +15,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "smoke": "vitest run --config e2e/smoke.config.ts",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "release": "commit-and-tag-version && git push --follow-tags"
   },
   "dependencies": {
     "dexie": "^4.4.7",
@@ -34,6 +35,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "commit-and-tag-version": "^13.6.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",

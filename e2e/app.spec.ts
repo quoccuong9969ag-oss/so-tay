@@ -172,3 +172,32 @@ test('ghi một khoản chi từ màn hình chính không quá 4 lần chạm', 
   await expect(page.getByRole('button', { name: /^Sửa khoản Ăn uống -45\.000 ₫/ })).toBeVisible();
   expect(taps).toBeLessThanOrEqual(4);
 });
+
+test('xuất dữ liệu ra file rồi khôi phục lại', async ({ page, context }) => {
+  await serveFakeGitHub(context);
+  await connectAndOpen(page);
+  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
+  await page.getByLabel('Nội dung').fill('bản đã xuất');
+  await page.getByRole('button', { name: /Xong/ }).click();
+  await expect(page.getByText('bản đã xuất')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cài đặt' }).click();
+  await page.getByRole('link', { name: 'Xuất và khôi phục' }).click();
+  await page.getByRole('button', { name: 'Tạo bản sao lưu' }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Lưu file/ }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^so-tay-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await download.path();
+
+  await page.getByRole('link', { name: 'Ghi chú' }).click();
+  await page.getByText('bản đã xuất').click();
+  await page.getByLabel('Nội dung').fill('ghi đè nhầm');
+  await page.getByRole('button', { name: /Xong/ }).click();
+  await page.goto('./#/cai-dat/du-lieu');
+  await page.getByLabel('Chọn file sao lưu').setInputFiles(path);
+  await page.getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  await expect(page.getByText('Đã khôi phục 1 mục')).toBeVisible();
+  await page.goto('./#/ghi-chu');
+  await expect(page.getByText('bản đã xuất')).toBeVisible();
+});

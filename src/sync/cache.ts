@@ -12,6 +12,7 @@ export const KEEP_DAYS = 3;
 const DAY_MS = 86_400_000;
 const PURGE_EVERY_MS = 6 * 3_600_000;
 const MAX_DOWNLOADS = 6;
+const PURGE_BATCH = 100;
 
 export type Loaded<T> =
   | { state: 'ready'; value: T }
@@ -43,26 +44,38 @@ export function createCache(db: AppDb, remote: Remote) {
     await Promise.all(Array.from({ length: MAX_DOWNLOADS }, worker));
   }
 
-  /** Dọn một file. Trả về false nếu có lý do để giữ lại. */
-  async function purgeFile(path: string, oldest: number): Promise<boolean> {
-    const table = tableOf(path)!;
-    const rows = db.rows(table);
+  /**
+   * Dọn một nhóm file trong một giao dịch: mỗi giao dịch làm màn hình đọc lại dữ liệu một lần,
+   * nên dọn từng file sẽ làm app đứng khi có hàng nghìn file. Trả về số file đã dọn.
+   */
+  async function purgeFiles(paths: string[], oldest: number): Promise<number> {
     // Đối chiếu với GitHub lần cuối trước khi xóa. SHA phải tính ngoài giao dịch.
-    const text = encodeFile(await localRows(db, table, path));
-    const sha = await gitBlobSha(text);
+    const checked = await Promise.all(
+      paths.map(async (path) => {
+        const table = tableOf(path)!;
+        const text = encodeFile(await localRows(db, table, path));
+        return { path, table, text, sha: await gitBlobSha(text) };
+      }),
+    );
 
-    return db.transaction('rw', [rows, db.outbox, db.files, db.stubs, db.months], async () => {
-      const file = await db.files.get(path);
-      if (file?.state !== 'full' || file.last_used_at >= oldest || file.sha !== sha) return false;
-      const current = await localRows(db, table, path);
-      if (encodeFile(current) !== text) return false;
-      const unsent = await db.outbox.bulkGet(current.map((r) => [table, r.id]));
-      if (unsent.some(Boolean)) return false;
+    const tables = [db.notes, db.transactions, db.outbox, db.files, db.stubs, db.months];
+    return db.transaction('rw', tables, async () => {
+      let count = 0;
+      for (const { path, table, text, sha } of checked) {
+        // Có lý do để giữ lại thì bỏ qua file đó.
+        const file = await db.files.get(path);
+        if (file?.state !== 'full' || file.last_used_at >= oldest || file.sha !== sha) continue;
+        const current = await localRows(db, table, path);
+        if (encodeFile(current) !== text) continue;
+        const unsent = await db.outbox.bulkGet(current.map((r) => [table, r.id]));
+        if (unsent.some(Boolean)) continue;
 
-      await putDigest(db, path, current);
-      await rows.bulkDelete(current.map((r) => r.id));
-      await db.files.put({ ...file, state: 'none' });
-      return true;
+        await putDigest(db, path, current);
+        await db.rows(table).bulkDelete(current.map((r) => r.id));
+        await db.files.put({ ...file, state: 'none' });
+        count++;
+      }
+      return count;
     });
   }
 
@@ -127,7 +140,13 @@ export function createCache(db: AppDb, remote: Remote) {
       onProgress?: (done: number, total: number) => void,
       prefix = '',
     ): Promise<void> {
-      const files = (await db.files.toArray()).filter((f) => f.path.startsWith(prefix));
+      const files = await db.transaction('rw', db.files, async () => {
+        const matched = await db.files.filter((f) => f.path.startsWith(prefix)).toArray();
+        // Ghi nhận cả file đang đủ là vừa dùng, để lượt dọn chạy cùng lúc không xóa mất.
+        const full = matched.filter((f) => f.state === 'full');
+        await db.files.bulkPut(full.map((f) => ({ ...f, last_used_at: Date.now() })));
+        return matched;
+      });
       const bad = files.filter((f) => f.state === 'bad').map((f) => f.path);
       if (bad.length > 0) throw new BadFileError(bad.join(', '));
       await openAll(files.filter(isAway).map((f) => f.path), onProgress);
@@ -136,12 +155,16 @@ export function createCache(db: AppDb, remote: Remote) {
     /** Dọn những file lâu không dùng. `visible`: các file đang hiện trên màn hình. */
     async purge(now: number, visible: Set<string>): Promise<{ files: number }> {
       const oldest = now - KEEP_DAYS * DAY_MS;
+      const paths = (await db.files.toArray())
+        .filter(({ path, state, last_used_at }) => {
+          const table = tableOf(path);
+          if (table !== 'notes' && table !== 'transactions') return false;
+          return state === 'full' && last_used_at < oldest && !visible.has(path);
+        })
+        .map((f) => f.path);
       let count = 0;
-      for (const { path, state, last_used_at } of await db.files.toArray()) {
-        const table = tableOf(path);
-        if (table !== 'notes' && table !== 'transactions') continue;
-        if (state !== 'full' || last_used_at >= oldest || visible.has(path)) continue;
-        if (await purgeFile(path, oldest)) count++;
+      for (let i = 0; i < paths.length; i += PURGE_BATCH) {
+        count += await purgeFiles(paths.slice(i, i + PURGE_BATCH), oldest);
       }
       await pruneHistory(db);
       return { files: count };

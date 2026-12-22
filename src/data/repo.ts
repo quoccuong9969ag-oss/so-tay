@@ -125,6 +125,48 @@ export function createRepo(db: AppDb) {
       return result!;
     },
 
+    /**
+     * Ghi các dòng từ bản sao lưu, tất cả hoặc không gì cả. Bản bị đè được cất vào lịch sử,
+     * dòng không có trong bản sao lưu thì giữ nguyên. Trả về số dòng thật sự đổi.
+     */
+    async restoreRows(data: { [K in TableName]: RowMap[K][] }): Promise<number> {
+      const tables = Object.keys(data) as TableName[];
+      const stores = [...tables.map((t) => db.rows(t)), db.history, db.outbox, db.files, db.stubs];
+      const count = await db.transaction('rw', stores, async () => {
+        const now = Date.now();
+        let changed = 0;
+        for (const table of tables) {
+          const ids = data[table].map((r) => r.id);
+          if (table === 'notes' && (await db.stubs.bulkGet(ids)).some(Boolean)) {
+            throw new Error('Có ghi chú chưa được tải về máy');
+          }
+          const olds = await db.rows(table).bulkGet(ids);
+          const rows: Row[] = [];
+          const replaced: HistoryEntry[] = [];
+          data[table].forEach((saved, i) => {
+            const old = olds[i];
+            const row: Row = {
+              ...saved,
+              // Khoản đã có thì ở nguyên file cũ, nếu không nó sẽ có ở hai file.
+              ...(old && 'bucket' in old && { bucket: old.bucket }),
+            };
+            if (old && sameContent(old, row)) return;
+            row.updated_at = Math.max(now, (old?.updated_at ?? 0) + 1, saved.updated_at + 1);
+            rows.push(row);
+            if (old) replaced.push(history.historyEntry(table, old, 'restore', row.updated_at));
+          });
+          await db.history.bulkAdd(replaced);
+          await db.rows(table).bulkPut(rows);
+          await db.outbox.bulkPut(rows.map((r) => ({ table, id: r.id })));
+          for (const path of new Set(rows.map((r) => pathOf(table, r)))) await markUsed(path);
+          changed += rows.length;
+        }
+        return changed;
+      });
+      if (count > 0) notify();
+      return count;
+    },
+
     /** Thêm các danh mục mặc định còn thiếu; không đụng tới danh mục đã sửa hoặc đã xóa. */
     async seedCategories(): Promise<void> {
       const added = await db.transaction('rw', db.categories, db.outbox, async () => {

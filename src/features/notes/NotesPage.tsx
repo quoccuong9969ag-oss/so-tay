@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../../app/sessionContext';
 import type { Note, NoteStub } from '../../data/types';
@@ -7,6 +7,8 @@ import { newId } from '../../lib/ids';
 import { filterNotes } from './filter';
 import { NoteCard } from './NoteCard';
 
+/** Số ghi chú vẽ thêm mỗi lần cuộn gần tới cuối, để hàng nghìn ghi chú vẫn mở nhanh. */
+const PAGE_SIZE = 60;
 const LAYOUT_KEY = 'so-tay-notes-layout';
 
 export function NotesPage({ view }: { view: 'active' | 'archived' }) {
@@ -113,15 +115,31 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
 }
 
 function NoteList(props: { title?: string; notes: (Note | NoteStub)[]; layout: string }) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const end = useRef<HTMLDivElement>(null);
+  const hasMore = props.notes.length > limit;
+
+  useEffect(() => {
+    if (!hasMore || !end.current) return;
+    // Tạo lại sau mỗi lần thêm: nếu điểm cuối vẫn ở gần màn hình thì thêm tiếp.
+    const observer = new IntersectionObserver(
+      ([entry]) => entry?.isIntersecting && setLimit(limit + PAGE_SIZE),
+      { rootMargin: '1500px' },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [hasMore, limit]);
+
   if (props.notes.length === 0) return null;
   return (
     <section className="stack">
       {props.title && <h2 className="muted">{props.title}</h2>}
       <ul className={`notes ${props.layout}`}>
-        {props.notes.map((n) => (
+        {props.notes.slice(0, limit).map((n) => (
           <NoteCard key={n.id} note={n} />
         ))}
       </ul>
+      {hasMore && <div ref={end} />}
     </section>
   );
 }
