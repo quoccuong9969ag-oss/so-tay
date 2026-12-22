@@ -1,39 +1,285 @@
 :root {
   color-scheme: light dark;
   --bg: light-dark(#fafaf9, #1c1917);
+  --surface: light-dark(#ffffff, #292524);
+  --line: light-dark(#e7e5e4, #44403c);
   --text: light-dark(#1c1917, #fafaf9);
   --muted: light-dark(#57534e, #a8a29e);
   --accent: light-dark(#0f766e, #5eead4);
+  --on-accent: light-dark(#ffffff, #134e4a);
+  --danger: light-dark(#b91c1c, #fca5a5);
+  --danger-bg: light-dark(#fef2f2, #450a0a);
   font-family: system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--accent);
+}
+small,
+.muted {
+  color: var(--muted);
+}
+
+/* Cỡ chữ ô nhập dưới 16px thì iOS tự phóng to trang. Vùng chạm tối thiểu 44px. */
+input,
+textarea,
+select,
+button,
+.button {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+input:not([type='radio'], [type='checkbox']),
+textarea {
+  width: 100%;
+  appearance: none;
+}
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  justify-items: stretch;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.grow {
+  flex: 1;
+}
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+.card {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: var(--surface);
+}
+.card legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 700;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  padding-right: 0.75rem;
+}
+.choice input {
+  min-height: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 1rem;
+}
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+.notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.notice.danger {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+.danger-text {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.45);
+}
+.dialog {
+  display: grid;
+  gap: 1rem;
+  width: min(26rem, 100%);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: var(--surface);
 }
 
 .welcome {
-  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  width: min(30rem, 100%);
   min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+}
+.welcome h1 {
+  color: var(--accent);
+  font-size: 2rem;
+}
+
+.shell {
+  --tabs-height: calc(3.5rem + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabs-height)
+    env(safe-area-inset-left);
+}
+.content {
+  display: grid;
+  gap: 1rem;
+  width: min(44rem, 100%);
+  margin: 0 auto;
+  padding: 1rem;
+}
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--tabs-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.tabs a {
   display: grid;
   place-content: center;
-  text-align: center;
-  padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
-    max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
-}
-
-.welcome h1 {
-  margin: 0;
-  color: var(--accent);
-}
-
-.welcome p {
-  margin: 0.5rem 0 0;
-}
-
-.muted {
+  justify-items: center;
   color: var(--muted);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+.tabs a.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+.tabs svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (min-width: 900px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 13rem 1fr;
+    padding-bottom: 0;
+  }
+  .content {
+    grid-column: 2;
+    align-content: start;
+    width: min(60rem, 100%);
+    padding: 2rem;
+  }
+  .tabs {
+    inset: 0 auto 0 0;
+    grid-auto-flow: row;
+    align-content: start;
+    gap: 0.25rem;
+    width: 13rem;
+    height: auto;
+    padding: 1.5rem 0.75rem;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  .tabs a {
+    grid-auto-flow: column;
+    place-content: center start;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    font-size: 1rem;
+  }
+  .tabs a.active {
+    background: var(--bg);
+  }
 }

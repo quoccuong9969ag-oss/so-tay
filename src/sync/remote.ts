@@ -1,5 +1,6 @@
 /** Nơi giữ bản chính của dữ liệu. Bản thật là GitHub; test dùng bản giả lập. */
 export interface Remote {
+  /** Cũng kiểm tra quyền ghi, nếu repo là private. */
   check(): Promise<{ isPrivate: boolean }>;
   head(): Promise<string>;
   /** Đường dẫn -> SHA của nội dung. */

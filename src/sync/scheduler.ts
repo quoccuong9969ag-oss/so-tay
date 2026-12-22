@@ -1,4 +1,3 @@
-import { repo } from '../data/repo';
 import type { SyncEngine } from './engine';
 
 const AFTER_WRITE_MS = 5_000;
@@ -7,7 +6,7 @@ const INTERVAL_MS = 60_000;
 /** Gọi đồng bộ vào những lúc cần. Trả về hàm dừng. */
 export function startScheduler(
   engine: SyncEngine,
-  onLocalWrite: (cb: () => void) => () => void = (cb) => repo.onLocalWrite(cb),
+  onLocalWrite: (cb: () => void) => () => void,
 ): () => void {
   let afterWrite: ReturnType<typeof setTimeout> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;

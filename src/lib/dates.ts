@@ -26,3 +26,14 @@ export function monthRange(month: string): [string, string] {
   const lastDay = new Date(y, m, 0).getDate();
   return [`${month}-01`, `${month}-${pad(lastDay)}`];
 }
+
+/** "2026-12-22" -> "22/12/2026" */
+export function formatDate(date: string): string {
+  return date.split('-').reverse().join('/');
+}
+
+/** Mili giây -> "14:32 22/12/2026" theo giờ của máy. */
+export function formatDateTime(ms: number): string {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} ${formatDate(todayLocal(d))}`;
+}

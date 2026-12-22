@@ -1,13 +1,29 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { startSession, watchConnection } from './app/session';
+import { applyTheme, loadTheme } from './app/theme';
 import './app/theme.css';
+import { db } from './data/db';
+import { applyReset, loadConnection } from './features/connect/connection';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Thiếu phần tử #root trong index.html');
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+async function start(container: HTMLElement): Promise<void> {
+  await applyReset(db);
+  const connection = await loadConnection(db);
+  watchConnection(db, connection, () => location.reload());
+  const session = connection && startSession(db, connection);
+  createRoot(container).render(
+    <StrictMode>
+      <App db={db} session={session} />
+    </StrictMode>,
+  );
+}
+
+applyTheme(loadTheme());
+start(root).catch(() => {
+  root.textContent =
+    'Không mở được kho dữ liệu trên máy. Hãy thử đóng hẳn app rồi mở lại, hoặc tắt chế độ duyệt web riêng tư.';
+});

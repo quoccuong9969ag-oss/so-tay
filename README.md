@@ -12,6 +12,7 @@ npm ci
 npm run dev      # mở địa chỉ hiện ra, có /so-tay/ ở cuối
 npm run check    # kiểm tra kiểu, lint và test
 npm run build
+npm run e2e      # thử app đã build trong trình duyệt, cần chạy build trước
 ```
 
 Mỗi lần nhánh `main` thay đổi, GitHub Actions kiểm tra rồi phát hành app lên GitHub Pages.

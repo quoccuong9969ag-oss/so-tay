@@ -23,9 +23,9 @@ export interface SyncStatus {
 
 export interface SyncEngine {
   /** Không bao giờ ném lỗi; kết quả nằm trong getStatus(). */
-  sync(): Promise<void>;
-  getStatus(): SyncStatus;
-  subscribe(cb: (s: SyncStatus) => void): () => void;
+  sync: () => Promise<void>;
+  getStatus: () => SyncStatus;
+  subscribe: (cb: (s: SyncStatus) => void) => () => void;
 }
 
 class NeedsUpdateError extends Error {}

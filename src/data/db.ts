@@ -50,4 +50,5 @@ export class AppDb extends Dexie {
   }
 }
 
+/** Kho dữ liệu của app. Test tự tạo kho riêng. */
 export const db = new AppDb();
