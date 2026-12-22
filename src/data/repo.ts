@@ -1,0 +1,129 @@
+import { monthOf } from '../lib/dates';
+import { canonicalJson } from '../lib/json';
+import { type AppDb, db as appDb } from './db';
+import * as history from './history';
+import { defaultCategories } from './seed';
+import type { Draft, HistoryEntry, Row, RowMap, TableName, Transaction } from './types';
+
+type Change = { row: Row; reason: HistoryEntry['reason']; snapshot?: boolean };
+
+const sameContent = (a: Row, b: Row) =>
+  canonicalJson({ ...a, updated_at: 0 }) === canonicalJson({ ...b, updated_at: 0 });
+
+/** Mọi thay đổi dữ liệu trên máy đều đi qua đây, để không thiếu outbox hay lịch sử. */
+export function createRepo(db: AppDb) {
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((cb) => cb());
+
+  /**
+   * Đọc dòng hiện tại, để `change` quyết định bản mới (null: không đổi gì), rồi ghi dòng,
+   * lịch sử và outbox trong cùng một giao dịch.
+   */
+  async function write(
+    table: TableName,
+    id: string,
+    change: (old: Row | undefined) => Change | null,
+  ): Promise<Row | undefined> {
+    const rows = db.rows(table);
+    const result = await db.transaction('rw', rows, db.history, db.outbox, async () => {
+      const old = await rows.get(id);
+      const next = change(old);
+      if (!next || (old && sameContent(old, next.row))) return { row: old, changed: false };
+
+      // Luôn tăng, kể cả khi đồng hồ lùi: bản sửa sau phải thắng khi đồng bộ.
+      const updated_at = Math.max(Date.now(), (old?.updated_at ?? 0) + 1, next.row.updated_at + 1);
+      const row = { ...next.row, updated_at };
+      if (old && next.snapshot !== false) {
+        await history.addHistory(db, table, old, next.reason, updated_at);
+      }
+      await rows.put(row);
+      await db.outbox.put({ table, id });
+      return { row, changed: true };
+    });
+    if (result.changed) notify();
+    return result.row;
+  }
+
+  function mustExist(row: Row | undefined, table: TableName, id: string): Row {
+    if (!row) throw new Error(`Không có dòng ${table}/${id} trên máy`);
+    return row;
+  }
+
+  return {
+    /** Thêm hoặc sửa. Dòng đã xóa thì vẫn ở trạng thái đã xóa; dùng `undelete` để lấy lại. */
+    async putRow<K extends TableName>(
+      table: K,
+      draft: Draft<RowMap[K]>,
+      opts: { snapshot?: boolean } = {},
+    ): Promise<RowMap[K]> {
+      if ('amount' in draft && !(Number.isSafeInteger(draft.amount) && Number(draft.amount) >= 0)) {
+        throw new Error('Số tiền phải là số nguyên không âm');
+      }
+      const row = await write(table, draft.id, (old) => ({
+        reason: 'edit',
+        snapshot: opts.snapshot,
+        row: {
+          ...old, // giữ cả trường lạ do bản app mới hơn thêm vào
+          ...draft,
+          ...(table === 'transactions' && {
+            bucket:
+              (old as Transaction | undefined)?.bucket ??
+              monthOf((draft as unknown as Transaction).occurred_on),
+          }),
+          created_at: old?.created_at ?? Date.now(),
+          updated_at: old?.updated_at ?? 0,
+          deleted_at: old?.deleted_at ?? null,
+        } as unknown as Row,
+      }));
+      return row as RowMap[K];
+    },
+
+    async softDelete(table: TableName, id: string): Promise<void> {
+      await write(table, id, (old) => {
+        const row = mustExist(old, table, id);
+        return row.deleted_at === null
+          ? { row: { ...row, deleted_at: Date.now() }, reason: 'delete' }
+          : null;
+      });
+    },
+
+    async undelete(table: TableName, id: string): Promise<void> {
+      await write(table, id, (old) => ({
+        row: { ...mustExist(old, table, id), deleted_at: null },
+        reason: 'restore',
+      }));
+    },
+
+    /** Đưa một bản cũ trở lại. Bản hiện tại được cất vào lịch sử trước. */
+    async restoreVersion(table: TableName, version: Row): Promise<void> {
+      await write(table, version.id, () => ({
+        row: { ...version, deleted_at: null },
+        reason: 'restore',
+      }));
+    },
+
+    /** Thêm các danh mục mặc định còn thiếu; không đụng tới danh mục đã sửa hoặc đã xóa. */
+    async seedCategories(): Promise<void> {
+      const added = await db.transaction('rw', db.categories, db.outbox, async () => {
+        const existing = new Set(await db.categories.toCollection().primaryKeys());
+        const missing = defaultCategories().filter((c) => !existing.has(c.id));
+        await db.categories.bulkAdd(missing);
+        await db.outbox.bulkPut(missing.map((c) => ({ table: 'categories' as const, id: c.id })));
+        return missing.length;
+      });
+      if (added > 0) notify();
+    },
+
+    /** Gọi `cb` sau mỗi thay đổi trên máy. Trả về hàm hủy đăng ký. */
+    onLocalWrite(cb: () => void): () => void {
+      listeners.add(cb);
+      return () => void listeners.delete(cb);
+    },
+
+    listHistory: (table: TableName, rowId: string) => history.listHistory(db, table, rowId),
+    pruneHistory: (limits?: history.HistoryLimits) => history.pruneHistory(db, limits),
+  };
+}
+export type Repo = ReturnType<typeof createRepo>;
+
+export const repo = createRepo(appDb);

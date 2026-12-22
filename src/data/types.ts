@@ -1,0 +1,79 @@
+export type Kind = 'expense' | 'income';
+export type TableName = 'categories' | 'budgets' | 'transactions' | 'notes';
+
+/** Mốc thời gian tính bằng mili giây. */
+export interface Base {
+  id: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+export interface Category extends Base {
+  kind: Kind;
+  name: string;
+  icon: string;
+  color: string;
+  sort_order: number;
+}
+
+export interface Budget extends Base {
+  /** null là ngân sách tổng chi cả tháng. */
+  category_id: string | null;
+  amount: number;
+}
+
+export interface Transaction extends Base {
+  /** Tháng "YYYY-MM" lúc tạo, không bao giờ đổi: quyết định khoản này nằm trong file nào. */
+  bucket: string;
+  kind: Kind;
+  amount: number;
+  category_id: string;
+  /** "YYYY-MM-DD" */
+  occurred_on: string;
+  note: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface Note extends Base {
+  kind: 'text' | 'checklist';
+  title: string;
+  body: string;
+  items: ChecklistItem[];
+  color: string;
+  labels: string[];
+  pinned: boolean;
+  archived: boolean;
+}
+
+export interface RowMap {
+  categories: Category;
+  budgets: Budget;
+  transactions: Transaction;
+  notes: Note;
+}
+export type Row = RowMap[TableName];
+
+/** Phần dữ liệu nơi gọi cung cấp; các trường còn lại do kho dữ liệu tự quản. */
+export type Draft<T> = Omit<T, 'created_at' | 'updated_at' | 'deleted_at' | 'bucket'>;
+
+export interface HistoryEntry {
+  hid: string;
+  table: TableName;
+  row_id: string;
+  saved_at: number;
+  reason: 'edit' | 'conflict' | 'restore' | 'delete';
+  /** Bản TRƯỚC khi đổi. */
+  row: Row;
+}
+
+/** Một dòng đã đổi trên máy nhưng chưa lên GitHub. */
+export interface OutboxEntry {
+  table: TableName;
+  id: string;
+}
