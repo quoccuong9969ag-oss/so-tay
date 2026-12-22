@@ -261,7 +261,7 @@ test('bỏ dấu', () => expect(fold('Đi Chợ')).toBe('di cho'));
 ```
 - [x] **Bước 3:** Cài đặt. Quy tắc tiền: có `k`/`tr` thì `.` hoặc `,` là dấu thập phân, chữ số đứng sau `k`/`tr` được thêm 0 bên phải cho đủ 3 số. Không có hậu tố thì `.`/`,` là dấu ngăn nghìn và phải đúng nhóm 3 số.
 - [x] **Bước 4:** `ci.yml` chạy `npm ci && npm run check && npm run build` cho mọi push. `deploy.yml` chạy khi push `main`: cùng các lệnh trên rồi `actions/upload-pages-artifact` + `actions/deploy-pages`. Kiểm tra lỗi thì không deploy.
-- [ ] **Bước 5: DỪNG.** Chủ dự án mở địa chỉ Pages trên iPhone, thấy trang chào. Commit `chore: khởi tạo dự án`.
+- [x] **Bước 5: DỪNG.** Chủ dự án mở địa chỉ Pages trên iPhone, thấy trang chào. Commit `chore: khởi tạo dự án`.
 
 ### Task 2: Dữ liệu trên máy và lịch sử
 
@@ -284,8 +284,8 @@ pruneHistory(limits?: { perRow: number; totalBytes: number; maxAgeDays: number }
 ```
 `snapshot` mặc định `true`; trình soạn ghi chú truyền `false` giữa các mốc lưu ở A8.
 
-- [ ] **Bước 1:** Viết test, thấy FAIL: `ghi dòng, outbox và lịch sử cùng một giao dịch`; `lỗi giữa chừng thì không ghi gì`; `sửa 3 lần chỉ có 1 mục outbox và 3 bản lịch sử`; `tạo mới không sinh lịch sử`; `ghi lại y hệt không sinh lịch sử, không vào outbox`; `updated_at luôn tăng kể cả khi đồng hồ lùi`; `sửa ngày sang tháng khác không đổi bucket`; `khôi phục rồi khôi phục ngược lại ra đúng bản ban đầu`; `khôi phục dòng đã xóa thì dòng hiện lại`; `quá 30 bản thì xóa bản cũ nhất`; `lịch sử quá 3 ngày bị xóa, trừ dòng còn trong outbox`; `quá tổng dung lượng thì xóa bản cũ nhất của mọi dòng`; `seedCategories gọi 2 lần vẫn 12 danh mục và không đè danh mục đã sửa/xóa`.
-- [ ] **Bước 2:** Cài đặt, `npm run check` xanh, commit `feat: kho dữ liệu offline có lịch sử`.
+- [x] **Bước 1:** Viết test, thấy FAIL: `ghi dòng, outbox và lịch sử cùng một giao dịch`; `lỗi giữa chừng thì không ghi gì`; `sửa 3 lần chỉ có 1 mục outbox và 3 bản lịch sử`; `tạo mới không sinh lịch sử`; `ghi lại y hệt không sinh lịch sử, không vào outbox`; `updated_at luôn tăng kể cả khi đồng hồ lùi`; `sửa ngày sang tháng khác không đổi bucket`; `khôi phục rồi khôi phục ngược lại ra đúng bản ban đầu`; `khôi phục dòng đã xóa thì dòng hiện lại`; `quá 30 bản thì xóa bản cũ nhất`; `lịch sử quá 3 ngày bị xóa, trừ dòng còn trong outbox`; `quá tổng dung lượng thì xóa bản cũ nhất của mọi dòng`; `seedCategories gọi 2 lần vẫn 12 danh mục và không đè danh mục đã sửa/xóa`.
+- [x] **Bước 2:** Cài đặt, `npm run check` xanh, commit `feat: kho dữ liệu offline có lịch sử`.
 
 ### Task 3: Định dạng file và hợp nhất
 
