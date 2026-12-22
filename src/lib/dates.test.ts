@@ -1,0 +1,12 @@
+import { expect, test } from 'vitest';
+import { addMonths, monthOf, monthRange, todayLocal } from './dates';
+
+test('0h30 sáng ở VN vẫn là ngày hôm nay', () =>
+  expect(todayLocal(new Date('2026-12-21T17:30:00Z'))).toBe('2026-12-22'));
+test('ngày và tháng một chữ số có thêm số 0', () =>
+  expect(todayLocal(new Date('2027-01-05T05:00:00Z'))).toBe('2027-01-05'));
+test('tháng của một ngày', () => expect(monthOf('2026-12-22')).toBe('2026-12'));
+test('qua năm', () => expect(addMonths('2026-12', 1)).toBe('2027-01'));
+test('lùi về năm trước', () => expect(addMonths('2027-01', -13)).toBe('2025-12'));
+test('tháng 2 nhuận', () => expect(monthRange('2028-02')).toEqual(['2028-02-01', '2028-02-29']));
+test('tháng 12', () => expect(monthRange('2026-12')).toEqual(['2026-12-01', '2026-12-31']));
