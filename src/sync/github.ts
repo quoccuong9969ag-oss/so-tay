@@ -9,6 +9,8 @@ import {
 
 const BRANCH = 'main';
 const TIMEOUT_MS = 60_000;
+/** File đính kèm lớn trên mạng di động cần lâu hơn. */
+const FILE_TIMEOUT_MS = 5 * 60_000;
 
 export interface GitHubConfig {
   owner: string;
@@ -39,6 +41,15 @@ function describe(status: number): string {
   }
 }
 
+function toBase64(data: Uint8Array): string {
+  const CHUNK = 0x6000; // chia hết cho 3, nên ghép các đoạn lại vẫn đúng
+  const parts: string[] = [];
+  for (let i = 0; i < data.length; i += CHUNK) {
+    parts.push(btoa(String.fromCharCode(...data.subarray(i, i + CHUNK))));
+  }
+  return parts.join('');
+}
+
 async function rateLimitedUntil(res: Response): Promise<number | null> {
   if (res.status !== 403 && res.status !== 429) return null;
   const retryAfter = Number(res.headers.get('Retry-After'));
@@ -57,7 +68,7 @@ export function createGitHubRemote({ owner, repo, token }: GitHubConfig): Remote
     path: string,
     read: (res: Response) => Promise<T>,
     body?: unknown,
-    accept = 'application/vnd.github+json',
+    { accept = 'application/vnd.github+json', timeout = TIMEOUT_MS } = {},
   ): Promise<T> {
     let res: Response;
     try {
@@ -71,7 +82,7 @@ export function createGitHubRemote({ owner, repo, token }: GitHubConfig): Remote
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch {
       // Bỏ lỗi gốc: không chắc nó không chứa header.
@@ -122,11 +133,35 @@ export function createGitHubRemote({ owner, repo, token }: GitHubConfig): Remote
       return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
     },
 
-    async commit(parent, files, message) {
+    async download(sha) {
+      try {
+        return await request(
+          'GET',
+          `/git/blobs/${sha}`,
+          async (r) => new Uint8Array(await r.arrayBuffer()),
+          undefined,
+          { accept: 'application/vnd.github.raw+json', timeout: FILE_TIMEOUT_MS },
+        );
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 404) return null;
+        throw e;
+      }
+    },
+
+    async upload(data) {
+      const body = { content: toBase64(data), encoding: 'base64' };
+      const read = (r: Response) => r.json() as Promise<{ sha: string }>;
+      return (await request('POST', '/git/blobs', read, body, { timeout: FILE_TIMEOUT_MS })).sha;
+    },
+
+    async commit(parent, files, message, uploaded = new Map()) {
       const base = await get<{ tree: { sha: string } }>(`/git/commits/${parent}`);
       const tree = await send<{ sha: string }>('POST', '/git/trees', {
         base_tree: base.tree.sha,
-        tree: [...files].map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })),
+        tree: [
+          ...[...files].map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })),
+          ...[...uploaded].map(([path, sha]) => ({ path, mode: '100644', type: 'blob', sha })),
+        ],
       });
       const commit = await send<{ sha: string }>('POST', '/git/commits', {
         message,
@@ -163,7 +198,7 @@ export function createGitHubRemote({ owner, repo, token }: GitHubConfig): Remote
           `/contents/${encoded}?ref=${commit}`,
           (r) => r.text(),
           undefined,
-          'application/vnd.github.raw+json',
+          { accept: 'application/vnd.github.raw+json' },
         );
       } catch (e) {
         if (e instanceof HttpError && e.status === 404) return null;

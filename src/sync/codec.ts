@@ -22,6 +22,9 @@ export function pathOf(table: TableName, row: Row): string {
   }
 }
 
+/** Nơi để file đính kèm trên GitHub. */
+export const attachmentPath = (sha: string): string => `attachments/${sha}`;
+
 /** null: không phải file dữ liệu của app, bỏ qua. */
 export function tableOf(path: string): TableName | null {
   if (path === 'categories.json') return 'categories';
@@ -44,8 +47,10 @@ type Shape = Record<string, Check>;
 const isString: Check = (v) => typeof v === 'string';
 const isBoolean: Check = (v) => typeof v === 'boolean';
 const isCount: Check = (v) => Number.isSafeInteger(v) && (v as number) >= 0;
+const isSha: Check = (v) => isString(v) && /^[0-9a-f]{40}$/.test(v as string);
 const isKind = oneOf('expense', 'income');
 const nullable = (check: Check): Check => (v) => v === null || check(v);
+const optional = (check: Check): Check => (v) => v === undefined || check(v);
 const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check);
 const isDate: Check = (v) => isString(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string);
 
@@ -97,6 +102,10 @@ const IS_ROW: Record<TableName, Check> = {
     labels: listOf(isString),
     pinned: isBoolean,
     archived: isBoolean,
+    attachments: optional(
+      listOf(matches({ sha: isSha, name: isString, type: isString, size: isCount })),
+    ),
+    position: optional(Number.isFinite),
   }),
 };
 
@@ -126,9 +135,9 @@ export function decodeFile(path: string, text: string): Row[] {
 }
 
 /** SHA mà git đặt cho nội dung này, để biết file có đổi hay không mà không cần tải. */
-export async function gitBlobSha(text: string): Promise<string> {
+export async function gitBlobSha(data: string | Uint8Array): Promise<string> {
   const encoder = new TextEncoder();
-  const content = encoder.encode(text);
+  const content = typeof data === 'string' ? encoder.encode(data) : data;
   const header = encoder.encode(`blob ${content.length}\0`);
   const blob = new Uint8Array(header.length + content.length);
   blob.set(header);

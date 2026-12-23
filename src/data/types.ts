@@ -1,3 +1,7 @@
+/**
+ * Bản 2.0 bỏ sổ thu chi và checklist khỏi giao diện. Kiểu dữ liệu và phần đồng bộ của chúng vẫn còn,
+ * để dữ liệu cũ không mất, thay đổi chưa gửi vẫn lên GitHub, và bản sao lưu vẫn đủ.
+ */
 export type Kind = 'expense' | 'income';
 export type TableName = 'categories' | 'budgets' | 'transactions' | 'notes';
 
@@ -40,7 +44,17 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+/** Một ảnh hoặc file đính kèm. Nội dung nằm riêng ở `attachments/<sha>`. */
+export interface Attachment {
+  /** SHA mà git đặt cho nội dung: cùng nội dung thì cùng một file. */
+  sha: string;
+  name: string;
+  type: string;
+  size: number;
+}
+
 export interface Note extends Base {
+  /** Checklist chỉ có ở ghi chú cũ, mở ra thì hiện dạng chữ (xem `asText`). */
   kind: 'text' | 'checklist';
   title: string;
   body: string;
@@ -49,6 +63,9 @@ export interface Note extends Base {
   labels: string[];
   pinned: boolean;
   archived: boolean;
+  attachments?: Attachment[];
+  /** Chỗ đứng do người dùng kéo tới, lớn thì đứng trước. Chưa kéo thì xếp theo lúc tạo. */
+  position?: number;
 }
 
 export interface RowMap {
@@ -93,7 +110,21 @@ export interface FileEntry {
 }
 
 /** Bản rút gọn của ghi chú đã dọn khỏi máy, để danh sách vẫn hiện đủ. */
-export type NoteStub = Omit<Note, 'body' | 'items' | 'created_at'> & { snippet: string; stub: true };
+export type NoteStub = Omit<Note, 'body' | 'items' | 'created_at'> & {
+  /** Bản rút gọn do app 1.0 tạo thì không có. */
+  created_at?: number;
+  snippet: string;
+  stub: true;
+};
+
+/** Nội dung một file đính kèm đang có trên máy. */
+export interface AttachmentData {
+  sha: string;
+  data: Uint8Array<ArrayBuffer>;
+  /** 1: chưa lên GitHub, không được dọn. Là số vì IndexedDB không lập chỉ mục cho boolean. */
+  pending: 0 | 1;
+  last_used_at: number;
+}
 
 export interface MonthSummary {
   month: string;

@@ -1,6 +1,15 @@
 import type { AppDb } from '../data/db';
 import type { ConflictEntry, FileEntry, OutboxEntry, Row, TableName } from '../data/types';
-import { BadFileError, decodeFile, encodeFile, gitBlobSha, pathOf, tableOf } from './codec';
+import { unsentCount } from '../data/unsent';
+import {
+  attachmentPath,
+  BadFileError,
+  decodeFile,
+  encodeFile,
+  gitBlobSha,
+  pathOf,
+  tableOf,
+} from './codec';
 import { downloadText, localRows, mergeFile, openFile } from './localFiles';
 import { AuthError, NetworkError, RateLimitError, type Remote, StaleHeadError } from './remote';
 
@@ -46,6 +55,8 @@ export function createSyncEngine(
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const listeners = new Set<(s: SyncStatus) => void>();
   let status: SyncStatus = { state: 'idle', pending: 0, lastSyncedAt: null };
+  /** File đính kèm đã tải lên trong lần mở app này nhưng có thể chưa vào commit nào. */
+  const uploaded = new Set<string>();
   let networkFailures = 0;
   let running: Promise<void> | null = null;
   let queued: Promise<void> | null = null;
@@ -90,6 +101,8 @@ export function createSyncEngine(
     for (const [path, file] of known) if (!tree.has(path)) await requeue(path, file);
     // Bản thua đã lên GitHub ở lượt trước, nhưng mất mạng nên máy chưa biết.
     await db.conflicts.bulkDelete([...tree.keys()].filter((p) => p.startsWith('conflicts/')));
+    const sentFiles = (await pendingAttachments()).filter((sha) => tree.has(attachmentPath(sha)));
+    await markAttachmentsSent(sentFiles);
     await db.meta.put({ key: 'base_commit', value: head });
     return head;
   }
@@ -242,11 +255,33 @@ export function createSyncEngine(
     );
   }
 
+  const pendingAttachments = () => db.attachments.where('pending').equals(1).primaryKeys();
+  const markAttachmentsSent = (shas: string[]) =>
+    db.attachments.where('sha').anyOf(shas).modify({ pending: 0 });
+
+  /** Gửi file đính kèm sau phần chữ, trong commit riêng: file lớn gửi hỏng không giữ chân ghi chú. */
+  async function pushAttachments(): Promise<void> {
+    const shas = await pendingAttachments();
+    if (shas.length === 0) return;
+    for (const sha of shas) {
+      if (uploaded.has(sha)) continue;
+      const file = await db.attachments.get(sha);
+      if ((await remote.upload(file!.data)) !== sha) throw new BadFileError(attachmentPath(sha));
+      uploaded.add(sha);
+    }
+    const parent = (await db.meta.get('base_commit'))!.value as string;
+    const paths = new Map(shas.map((sha) => [attachmentPath(sha), sha]));
+    const commit = await remote.commit(parent, new Map(), `sync: ${shas.length} file`, paths);
+    await markAttachmentsSent(shas);
+    await db.meta.put({ key: 'base_commit', value: commit });
+  }
+
   async function exchange(): Promise<void> {
     for (let attempt = 1; ; attempt++) {
       const head = await pull();
       try {
         await push(head);
+        await pushAttachments();
         break;
       } catch (e) {
         if (!(e instanceof StaleHeadError) || attempt === MAX_ATTEMPTS) throw e;
@@ -281,7 +316,7 @@ export function createSyncEngine(
     return { state: 'error', message: e instanceof Error ? e.message : 'Lỗi không rõ' };
   }
 
-  const countPending = async () => (await db.outbox.count()) + (await db.conflicts.count());
+  const countPending = () => unsentCount(db);
 
   async function run(): Promise<void> {
     // Token hỏng hoặc app cũ thì gọi lại cũng vô ích; bộ đồng bộ được tạo mới sau khi sửa.

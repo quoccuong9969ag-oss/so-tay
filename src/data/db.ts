@@ -1,5 +1,6 @@
 import { Dexie, type Table } from 'dexie';
 import type {
+  AttachmentData,
   Budget,
   Category,
   ConflictEntry,
@@ -26,6 +27,7 @@ export class AppDb extends Dexie {
   declare stubs: Table<NoteStub, string>;
   declare months: Table<MonthPart, [string, string]>;
   declare conflicts: Table<ConflictEntry, string>;
+  declare attachments: Table<AttachmentData, string>;
   declare meta: Table<MetaEntry, string>;
 
   constructor(name = 'so-tay') {
@@ -43,6 +45,7 @@ export class AppDb extends Dexie {
       months: '[path+month], month',
       meta: 'key',
     });
+    this.version(2).stores({ attachments: 'sha, pending, last_used_at' });
   }
 
   rows(table: TableName): Table<Row, string> {

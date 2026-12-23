@@ -3,32 +3,19 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { type KeyboardEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useSession } from '../../app/sessionContext';
-import { showUndo } from '../../app/Toast';
+import { showMessage, showUndo } from '../../app/Toast';
 import type { Note } from '../../data/types';
-import { newId } from '../../lib/ids';
 import { findLinks } from '../../lib/text';
 import type { Loaded } from '../../sync/cache';
+import { addFiles, mergeAttachments, pastedFiles } from '../attachments/addFiles';
+import { AttachmentList } from '../attachments/AttachmentList';
+import { FileButton } from '../attachments/FileButton';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { AutoTextarea } from './AutoTextarea';
-import { ChecklistEditor } from './ChecklistEditor';
 import { NOTE_COLORS, noteStyle } from './colors';
+import { emptyNote } from './emptyNote';
 import { createNoteDraft, type NoteDraft } from './noteDraft';
 import { noteToText } from './noteToText';
-
-const emptyNote = (id: string): Note => ({
-  id,
-  kind: 'text',
-  title: '',
-  body: '',
-  items: [],
-  color: 'none',
-  labels: [],
-  pinned: false,
-  archived: false,
-  created_at: 0,
-  updated_at: 0,
-  deleted_at: null,
-});
 
 /** Mở ghi chú, tải về nếu đã dọn khỏi máy. */
 export function NoteEditor() {
@@ -124,6 +111,7 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
   const { repo } = useSession();
   const back = useBack();
   const [showHistory, setShowHistory] = useState(false);
+  const [adding, setAdding] = useState(false);
   const { note, other, canUndo, canRedo, error } = useSyncExternalStore(
     (cb) => draft.subscribe(cb),
     () => draft.getState(),
@@ -180,19 +168,6 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
     });
   }
 
-  function toggleKind() {
-    if (note.kind === 'text') {
-      const items = note.body
-        .split('\n')
-        .filter((line) => line.trim())
-        .map((text) => ({ id: newId(), text, done: false }));
-      if (items.length === 0) items.push({ id: newId(), text: '', done: false });
-      draft.edit({ kind: 'checklist', body: '', items });
-    } else {
-      draft.edit({ kind: 'text', body: note.items.map((i) => i.text).join('\n'), items: [] });
-    }
-  }
-
   function onKeyDown(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
@@ -202,13 +177,40 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
     else draft.undo();
   }
 
-  const text = note.kind === 'text' ? note.body : note.items.map((i) => i.text).join('\n');
-  const links = findLinks(`${note.title}\n${text}`);
+  async function attach(files: File[]) {
+    setAdding(true);
+    const { added, problems } = await addFiles(repo, files);
+    setAdding(false);
+    if (added.length > 0) {
+      const attachments = mergeAttachments(draft.getState().note.attachments, added);
+      draft.edit({ attachments }, { separate: true });
+    }
+    if (problems.length > 0) showMessage(`Chưa chèn được: ${problems.join('; ')}`);
+  }
+
+  const attachments = note.attachments ?? [];
+  const links = findLinks(`${note.title}\n${note.body}`);
   // Bấm nút trên thanh mà không làm mất con trỏ, để bàn phím điện thoại không đóng lại.
   const keepFocus = { onMouseDown: (e: { preventDefault(): void }) => e.preventDefault() };
 
   return (
-    <div className="editor" onKeyDown={onKeyDown} onCompositionEnd={() => draft.endComposition()}>
+    <div
+      className="editor"
+      onKeyDown={onKeyDown}
+      onCompositionEnd={() => draft.endComposition()}
+      onPaste={(e) => {
+        const files = pastedFiles(e.clipboardData);
+        if (files.length === 0) return;
+        e.preventDefault();
+        void attach(files);
+      }}
+      onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        void attach([...e.dataTransfer.files]);
+      }}
+    >
       <div className="editor-bar row">
         <BackButton />
         <span className="grow" />
@@ -220,6 +222,7 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
           disabled={!canRedo} onClick={() => draft.redo()} {...keepFocus}>
           ↷
         </button>
+        <FileButton busy={adding} onFiles={(files) => void attach(files)} />
         <button type="button" className="quiet"
           onClick={() => void draft.flush().then(() => setShowHistory(true))}>
           Lịch sử
@@ -265,18 +268,21 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
           value={note.title}
           onText={(title, info) => draft.edit({ title: title.replace(/\n/g, ' ') }, info)}
         />
-        {note.kind === 'text' ? (
-          <AutoTextarea
-            className="body"
-            aria-label="Nội dung"
-            placeholder="Ghi chú"
-            autoFocus={autoFocus}
-            value={note.body}
-            onText={(body, info) => draft.edit({ body }, info)}
-          />
-        ) : (
-          <ChecklistEditor items={note.items} onItems={(items, info) => draft.edit({ items }, info)} />
-        )}
+        <AutoTextarea
+          className="body"
+          aria-label="Nội dung"
+          placeholder="Ghi chú"
+          autoFocus={autoFocus}
+          value={note.body}
+          onText={(body, info) => draft.edit({ body }, info)}
+        />
+        <AttachmentList
+          attachments={attachments}
+          onRemove={(sha) =>
+            draft.edit({ attachments: attachments.filter((a) => a.sha !== sha) }, { separate: true })
+          }
+        />
+        {adding && <p className="muted">Đang chèn…</p>}
         {links.length > 0 && (
           <ul className="links" aria-label="Liên kết trong ghi chú">
             {links.map((url) => (
@@ -307,9 +313,6 @@ function Editor({ draft, autoFocus }: { draft: NoteDraft; autoFocus: boolean }) 
         ))}
       </fieldset>
       <div className="row">
-        <button type="button" onClick={toggleKind}>
-          {note.kind === 'text' ? 'Đổi thành checklist' : 'Đổi thành ghi chú chữ'}
-        </button>
         <button type="button" onClick={() => void toggleArchived()}>
           {note.archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
         </button>

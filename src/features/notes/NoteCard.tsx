@@ -1,16 +1,30 @@
-import type { ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { Note, NoteStub } from '../../data/types';
+import type { Attachment, Note, NoteStub } from '../../data/types';
+import { isImage } from '../attachments/addFiles';
+import { useAttachment } from '../attachments/useAttachment';
 import { noteStyle } from './colors';
+import { asText } from './noteToText';
 
-const MAX_ITEMS = 8;
+interface Props extends ComponentProps<'li'> {
+  note: Note | NoteStub;
+  /** Các nút thao tác. Có nút thì cả thẻ không phải là link. */
+  children?: ReactNode;
+}
 
-/** `children`: các nút thao tác. Có nút thì cả thẻ không phải là link. */
-export function NoteCard({ note, children }: { note: Note | NoteStub; children?: ReactNode }) {
+export function NoteCard({ note, children, className = '', style, ...rest }: Props) {
+  const { attachments = [] } = note;
+  const picture = attachments.find(isImage);
+  const text = 'stub' in note ? note.snippet : asText(note).body;
+  const isEmpty = !note.title && !text && attachments.length === 0;
   const body = (
     <>
+      {picture && <CardImage attachment={picture} />}
       {note.title && <strong>{note.title}</strong>}
-      <Preview note={note} />
+      {(text || isEmpty) && <span className="preview">{text || 'Ghi chú trống'}</span>}
+      {attachments.length > (picture ? 1 : 0) && (
+        <span className="muted">📎 {attachments.length} ảnh, file</span>
+      )}
       {note.labels.length > 0 && (
         <span className="labels">
           {note.labels.map((l) => (
@@ -21,35 +35,39 @@ export function NoteCard({ note, children }: { note: Note | NoteStub; children?:
     </>
   );
   return (
-    <li className="note-card" style={noteStyle(note.color)}>
+    <li {...rest} className={`note-card ${className}`} style={{ ...noteStyle(note.color), ...style }}>
       {children ? (
         <div>
           {body}
           <div className="row">{children}</div>
         </div>
       ) : (
-        <Link to={`/ghi-chu/${note.id}`}>{body}</Link>
+        <Link to={`/ghi-chu/${note.id}`} draggable={false}>
+          {body}
+        </Link>
       )}
     </li>
   );
 }
 
-function Preview({ note }: { note: Note | NoteStub }) {
-  if ('stub' in note) {
-    return <span className="preview">{note.snippet || (note.title ? '' : 'Ghi chú trống')}</span>;
-  }
-  if (note.kind === 'text') {
-    return <span className="preview">{note.body || (note.title ? '' : 'Ghi chú trống')}</span>;
-  }
-  const items = [...note.items].sort((a, b) => Number(a.done) - Number(b.done));
+/** Ảnh đầu tiên của ghi chú, chỉ tải khi thẻ sắp hiện trên màn hình. */
+function CardImage({ attachment }: { attachment: Attachment }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  const { url } = useAttachment(attachment, near);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => entry?.isIntersecting && setNear(true),
+      { rootMargin: '300px' },
+    );
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <span className="preview">
-      {items.slice(0, MAX_ITEMS).map((i) => (
-        <span key={i.id} className={i.done ? 'item done' : 'item'}>
-          {i.done ? '☑' : '☐'} {i.text}
-        </span>
-      ))}
-      {items.length > MAX_ITEMS && <span className="muted">+ {items.length - MAX_ITEMS} mục</span>}
+    <span ref={box} className="card-image">
+      {url && <img src={url} alt={attachment.name} draggable={false} />}
     </span>
   );
 }

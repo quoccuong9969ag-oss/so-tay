@@ -22,6 +22,11 @@ export function showUndo(text: string, undo: () => Promise<void>): void {
   show({ text, undo });
 }
 
+/** Báo một câu ngắn, không có nút. */
+export function showMessage(text: string): void {
+  show({ text });
+}
+
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
   return () => void listeners.delete(cb);

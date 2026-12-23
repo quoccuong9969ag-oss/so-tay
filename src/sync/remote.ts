@@ -9,8 +9,20 @@ export interface Remote {
   /** Đường dẫn -> SHA của nội dung. */
   tree(commit: string): Promise<Map<string, string>>;
   blob(sha: string): Promise<string>;
-  /** Trả về commit mới. Ném StaleHeadError nếu `parent` không còn là commit mới nhất. */
-  commit(parent: string, files: Map<string, string>, message: string): Promise<string>;
+  /** Nội dung nguyên gốc của một file đính kèm. null: GitHub không có. */
+  download(sha: string): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Tải nội dung lên và trả về SHA. Chưa thuộc commit nào cho tới khi đưa vào `uploaded`. */
+  upload(data: Uint8Array): Promise<string>;
+  /**
+   * Trả về commit mới. Ném StaleHeadError nếu `parent` không còn là commit mới nhất.
+   * `files`: đường dẫn -> chữ. `uploaded`: đường dẫn -> SHA của nội dung đã tải lên.
+   */
+  commit(
+    parent: string,
+    files: Map<string, string>,
+    message: string,
+    uploaded?: Map<string, string>,
+  ): Promise<string>;
   /** Các commit có đổi file này, mới trước. `page` tính từ 1. */
   versions(path: string, page: number): Promise<{ commit: string; date: number }[]>;
   fileAt(path: string, commit: string): Promise<string | null>;

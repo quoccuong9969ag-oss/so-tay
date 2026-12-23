@@ -3,8 +3,9 @@ import { Link } from 'react-router';
 import { ConfirmDialog } from '../../app/ConfirmDialog';
 import { useSession } from '../../app/sessionContext';
 import { loadTheme, saveTheme, type Theme } from '../../app/theme';
+import { unsentCount } from '../../data/unsent';
 import { formatDate } from '../../lib/dates';
-import { disconnect, unsentCount } from '../connect/connection';
+import { disconnect } from '../connect/connection';
 import { OfflineReady } from './OfflineReady';
 import { SyncStatus } from './SyncStatus';
 
@@ -23,18 +24,12 @@ export function SettingsPage() {
       <ConnectionCard />
       <ThemeCard />
       <section className="card">
-        <Link to="/cai-dat/danh-muc">Danh mục thu chi</Link>
-      </section>
-      <section className="card">
-        <Link to="/cai-dat/ngan-sach">Ngân sách tháng</Link>
-      </section>
-      <section className="card">
         <Link to="/cai-dat/du-lieu">Xuất và khôi phục</Link>
       </section>
       <section className="card">
         <Link to="/cai-dat/dung-luong">Dung lượng trên máy</Link>
       </section>
-      <p className="muted">Sổ Tay {__APP_VERSION__}</p>
+      <p className="muted">QCnote {__APP_VERSION__}</p>
     </div>
   );
 }

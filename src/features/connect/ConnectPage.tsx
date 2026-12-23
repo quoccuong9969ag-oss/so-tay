@@ -1,13 +1,13 @@
 import { type FormEvent, useState } from 'react';
 import { ConfirmDialog } from '../../app/ConfirmDialog';
 import type { AppDb } from '../../data/db';
+import { unsentCount } from '../../data/unsent';
 import { createGitHubRemote, type GitHubConfig } from '../../sync/github';
 import type { Remote } from '../../sync/remote';
 import {
   type Connection,
   parseConnection,
   saveConnection,
-  unsentCount,
   verifyConnection,
   wouldReplaceData,
 } from './connection';

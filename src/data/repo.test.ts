@@ -222,25 +222,3 @@ describe('dọn lịch sử', () => {
     expect((await bodies('n2')).map((b) => b[0])).toEqual(['1']);
   });
 });
-
-describe('danh mục mặc định', () => {
-  test('có 9 danh mục chi, 3 danh mục thu, chờ gửi lên', async () => {
-    await repo.seedCategories();
-    const rows = await db.categories.toArray();
-    expect(rows.filter((c) => c.kind === 'expense')).toHaveLength(9);
-    expect(rows.filter((c) => c.kind === 'income')).toHaveLength(3);
-    expect(rows.every((c) => c.created_at === 0 && c.updated_at === 1)).toBe(true);
-    expect(await db.outbox.count()).toBe(12);
-  });
-
-  test('gọi 2 lần vẫn 12 danh mục và không đè danh mục đã sửa/xóa', async () => {
-    await repo.seedCategories();
-    const [a, b] = await db.categories.toArray();
-    await repo.putRow('categories', { ...a!, name: 'Cà phê' });
-    await repo.softDelete('categories', b!.id);
-    await repo.seedCategories();
-    expect(await db.categories.count()).toBe(12);
-    expect((await db.categories.get(a!.id))?.name).toBe('Cà phê');
-    expect((await db.categories.get(b!.id))?.deleted_at).toBe(T0);
-  });
-});

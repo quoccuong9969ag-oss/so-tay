@@ -20,7 +20,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** Kiểm tra file sao lưu. Sai bất kỳ chỗ nào thì ném lỗi, không nhận một phần. */
 export function readBackup(file: unknown): BackupFile {
   if (!isObject(file) || file.app !== 'so-tay') {
-    throw new Error('Đây không phải file sao lưu của Sổ Tay.');
+    throw new Error('Đây không phải file sao lưu của QCnote.');
   }
   if (file.schema !== 1) {
     throw new Error('File này do bản app khác tạo. Hãy cập nhật app rồi thử lại.');
@@ -42,23 +42,18 @@ export function readBackup(file: unknown): BackupFile {
   return file as unknown as BackupFile;
 }
 
-/** Ô chữ bắt đầu bằng các dấu này sẽ bị Excel hiểu là công thức. */
-function textCell(text: string): string {
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
 export function createBackup({ db, repo, cache }: { db: AppDb; repo: Repo; cache: Cache }) {
   /** Trong giao dịch đang đọc: chắc chắn chưa có gì bị dọn kể từ lúc tải xong. */
-  async function mustBeComplete(prefix = ''): Promise<void> {
-    const away = await db.files
-      .filter((f) => f.path.startsWith(prefix) && f.state !== 'full')
-      .count();
+  async function mustBeComplete(): Promise<void> {
+    const away = await db.files.filter((f) => f.state !== 'full').count();
     if (away > 0) throw new Error('Dữ liệu trên máy chưa đủ. Hãy thử lại.');
   }
 
   return {
-    /** Toàn bộ dữ liệu, kể cả thứ trong thùng rác. Không gồm token hay thông tin kết nối. */
+    /**
+     * Toàn bộ ghi chú và dữ liệu thu chi cũ, kể cả thứ trong thùng rác. Không gồm token, thông tin
+     * kết nối, hay nội dung file đính kèm.
+     */
     async exportJson(onProgress?: Progress): Promise<BackupFile> {
       await cache.loadAll(onProgress);
       return db.transaction(
@@ -87,39 +82,6 @@ export function createBackup({ db, repo, cache }: { db: AppDb; repo: Repo; cache
       await cache.loadAll(onProgress);
       const { categories, budgets, transactions, notes } = data;
       return { restored: await repo.restoreRows({ categories, budgets, transactions, notes }) };
-    },
-
-    /** Các khoản từ ngày `from` tới ngày `to`, gồm cả hai. */
-    async exportCsv(from: string, to: string, onProgress?: Progress): Promise<Blob> {
-      const prefix = 'transactions/';
-      await cache.loadAll(onProgress, prefix);
-      const [rows, categories] = await db.transaction(
-        'r',
-        [db.transactions, db.categories, db.files],
-        async () => {
-          await mustBeComplete(prefix);
-          return Promise.all([
-            db.transactions.where('occurred_on').between(from, to, true, true).toArray(),
-            db.categories.toArray(),
-          ]);
-        },
-      );
-      const names = new Map(categories.map((c) => [c.id, c.name]));
-      const lines = rows
-        .filter((r) => r.deleted_at === null)
-        .sort((a, b) => (a.occurred_on < b.occurred_on ? -1 : a.occurred_on > b.occurred_on ? 1 : a.created_at - b.created_at))
-        .map((r) =>
-          [
-            r.occurred_on,
-            r.kind === 'income' ? 'Thu' : 'Chi',
-            textCell(names.get(r.category_id) ?? ''),
-            r.amount,
-            textCell(r.note),
-          ].join(','),
-        );
-      // BOM để Excel nhận ra tiếng Việt.
-      const text = ['Ngày,Loại,Danh mục,Số tiền,Ghi chú', ...lines, ''].join('\r\n');
-      return new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' });
     },
   };
 }

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { unsentCount } from '../features/connect/connection';
+import { unsentCount } from '../data/unsent';
 import type { SyncStatus } from '../sync/engine';
 import type { Session } from './session';
 

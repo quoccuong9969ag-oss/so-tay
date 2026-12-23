@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import type { FakeRemote } from '../src/sync/fakeRemote';
 import { serveFakeGitHub } from './fakeGitHub';
 
 async function connect(page: Page) {
@@ -27,9 +28,7 @@ test('kết nối, đồng bộ, rồi mất mạng tải lại trang: app và d
   await connectAndOpen(page);
   await page.getByRole('link', { name: 'Cài đặt' }).click();
   await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
-  // Danh mục mặc định được thêm sau lượt kéo đầu tiên, rồi gửi lên.
-  await page.getByRole('button', { name: 'Đồng bộ ngay' }).click();
-  await expect.poll(() => remote.files.has('categories.json')).toBe(true);
+  await expect.poll(() => remote.files.has('meta.json')).toBe(true);
   await expect(page.getByText('Không có gì chờ gửi')).toBeVisible();
   expect(errors).toEqual([]);
 
@@ -57,7 +56,7 @@ test('ngắt kết nối thì về màn hình đầu, máy không còn token', a
   await expect(page.getByText(/Đã đồng bộ lúc/)).toBeVisible();
   await page.getByRole('button', { name: 'Ngắt kết nối' }).click();
   await page.getByRole('button', { name: 'Ngắt và xóa khỏi máy' }).click();
-  await expect(page.getByRole('heading', { name: 'Sổ Tay' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'QCnote' })).toBeVisible();
   const meta = await page.evaluate(
     () =>
       new Promise<number>((resolve, reject) => {
@@ -75,7 +74,7 @@ test('ngắt kết nối thì về màn hình đầu, máy không còn token', a
 test('trang không cuộn ngang trên điện thoại', async ({ page, context }) => {
   await serveFakeGitHub(context);
   await connectAndOpen(page);
-  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'thu-chi', 'cai-dat', 'cai-dat/danh-muc', 'cai-dat/ngan-sach', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
+  for (const path of ['ghi-chu', 'ghi-chu/luu-tru', 'ghi-chu/thung-rac', 'cai-dat', 'cai-dat/du-lieu', 'cai-dat/ket-noi', 'cai-dat/dung-luong']) {
     await page.goto(`./#/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(
@@ -108,26 +107,141 @@ test('viết ghi chú lúc mất mạng, tải lại vẫn còn, có mạng thì
     .toBe(1);
 });
 
-test('kéo để sắp xếp checklist, rồi hoàn tác', async ({ page, context }) => {
-  await serveFakeGitHub(context);
-  await connectAndOpen(page);
-  await page.getByRole('button', { name: 'Thêm ghi chú' }).click();
-  await page.getByLabel('Nội dung').fill('Gạo\nTrứng\nSữa');
-  await page.getByRole('button', { name: 'Đổi thành checklist' }).click();
-  const texts = () =>
-    page.getByLabel('Nội dung mục').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
-  await expect.poll(texts).toEqual(['Gạo', 'Trứng', 'Sữa']);
+/** Viết sẵn các ghi chú trên GitHub giả, ghi chú đầu đứng trên cùng. */
+function seed(remote: FakeRemote, bodies: string[]) {
+  bodies.forEach((body, i) => {
+    const time = Date.now() - i * 60_000;
+    remote.edit(`notes/n${i}.json`, `[\n${JSON.stringify({
+      id: `n${i}`, kind: 'text', title: '', body, items: [], color: 'none', labels: [],
+      pinned: false, archived: false, created_at: time, updated_at: time, deleted_at: null,
+    })}\n]\n`);
+  });
+}
+const cards = (page: Page) => page.locator('.note-card');
+/** Thứ tự nhìn thấy trên màn hình, không phải thứ tự trong trang. */
+const seen = (page: Page) =>
+  cards(page).evaluateAll((els) =>
+    els
+      .map((el) => ({ box: el.getBoundingClientRect(), text: el.textContent }))
+      .sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left)
+      .map((c) => c.text),
+  );
+const center = async (page: Page, text: string) => {
+  const box = (await cards(page).filter({ hasText: text }).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+};
 
-  const from = (await page.getByRole('button', { name: 'Kéo để sắp xếp: Gạo' }).boundingBox())!;
-  const to = (await page.getByRole('button', { name: 'Kéo để sắp xếp: Sữa' }).boundingBox())!;
-  await page.mouse.move(from.x + 20, from.y + 20);
+test('kéo chuột để sắp xếp: không mở ghi chú, tải lại và đồng bộ vẫn giữ thứ tự', async ({ page, context }) => {
+  const { remote } = await serveFakeGitHub(context);
+  seed(remote, ['Một', 'Hai', 'Ba', 'Bốn']);
+  await connectAndOpen(page);
+  await expect.poll(() => seen(page)).toEqual(['Một', 'Hai', 'Ba', 'Bốn']);
+
+  const from = await center(page, 'Một');
+  const to = await center(page, 'Bốn');
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(to.x + 20, to.y + 15, { steps: 5 });
-  await page.mouse.move(to.x + 20, to.y + 40);
+  await page.mouse.move(from.x + 20, from.y + 20, { steps: 3 });
+  await page.mouse.move(to.x + 30, to.y, { steps: 5 });
+  await page.waitForTimeout(100);
   await page.mouse.up();
-  await expect.poll(texts).toEqual(['Trứng', 'Sữa', 'Gạo']);
-  await page.getByRole('button', { name: 'Hoàn tác' }).click();
-  await expect.poll(texts).toEqual(['Gạo', 'Trứng', 'Sữa']);
+  await expect.poll(() => seen(page)).toEqual(['Hai', 'Ba', 'Bốn', 'Một']);
+  await expect(page.getByLabel('Ghi chú nhanh')).toBeVisible();
+  // Thứ tự mới hiện ngay; kho ghi xong thì danh sách thôi dùng CSS order.
+  await expect(page.locator('.note-card[style*="order:"]')).toHaveCount(0);
+  await page.reload();
+  await expect.poll(() => seen(page)).toEqual(['Hai', 'Ba', 'Bốn', 'Một']);
+  await expect.poll(() => remote.files.get('notes/n0.json'), { timeout: 15_000 }).toContain('position');
+
+  await cards(page).filter({ hasText: 'Một' }).click();
+  await expect(page.getByLabel('Nội dung')).toHaveValue('Một');
+});
+
+test('điện thoại: nhấn giữ rồi kéo là dời, giữ rồi thả là menu, chạm là mở, vuốt là cuộn', async ({ page, context }) => {
+  const { remote } = await serveFakeGitHub(context);
+  seed(remote, Array.from({ length: 30 }, (_, i) => `Ghi chú ${i}.`));
+  await connectAndOpen(page);
+  await expect(cards(page)).toHaveCount(30);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const slide = async (x1: number, y1: number, x2: number, y2: number) => {
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8);
+      await page.waitForTimeout(16);
+    }
+  };
+  const scroll = () => page.evaluate(() => window.scrollY);
+
+  const a = await center(page, 'Ghi chú 0.');
+  const b = await center(page, 'Ghi chú 3.');
+  await touch('touchStart', a.x, a.y);
+  await page.waitForTimeout(550);
+  await slide(a.x, a.y, b.x + 20, b.y);
+  await page.waitForTimeout(100);
+  await touch('touchEnd');
+  await expect.poll(async () => (await seen(page)).slice(0, 4)).toEqual(
+    ['Ghi chú 1.', 'Ghi chú 2.', 'Ghi chú 3.', 'Ghi chú 0.']);
+  expect(await scroll()).toBe(0);
+
+  await touch('touchStart', a.x, a.y);
+  await page.waitForTimeout(550);
+  await touch('touchEnd');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.waitForTimeout(150);
+  await page.getByRole('menuitem', { name: 'Ghim' }).tap();
+  await expect(page.getByRole('heading', { name: 'Đã ghim' })).toBeVisible();
+
+  const mid = await center(page, 'Ghi chú 6.');
+  await touch('touchStart', mid.x, mid.y);
+  await slide(mid.x, mid.y, mid.x, mid.y - 200);
+  await touch('touchEnd');
+  await expect.poll(scroll).toBeGreaterThan(50);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  await cards(page).filter({ hasText: 'Ghi chú 12.' }).tap();
+  await expect(page.getByLabel('Nội dung')).toHaveValue('Ghi chú 12.');
+});
+
+/** Ảnh JPEG bịa, vẽ ngay trong trang. */
+const photo = async (page: Page, width: number, height: number) =>
+  Buffer.from(
+    await page.evaluate(([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = 'teal';
+      ctx.fillRect(0, 0, w!, h! / 2);
+      return canvas.toDataURL('image/jpeg').split(',')[1]!;
+    }, [width, height]),
+    'base64',
+  );
+
+test('chèn ảnh từ ô ghi nhanh: thu nhỏ, hiện ở thẻ, lên GitHub, máy mới tải về xem được', async ({ page, context, browser }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const { remote } = await serveFakeGitHub(context);
+  await connectAndOpen(page);
+  await page.getByLabel('Ghi chú nhanh').fill('Biên lai');
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: await photo(page, 4000, 3000),
+  });
+  await expect(page.getByLabel('Nội dung')).toHaveValue('Biên lai');
+  const image = page.getByRole('button', { name: 'Xem ảnh IMG_1.jpg' }).locator('img');
+  const width = (img: typeof image) => img.evaluate((el) => (el as HTMLImageElement).naturalWidth);
+  await expect.poll(() => width(image)).toBe(2048);
+  await page.getByRole('button', { name: /Xong/ }).click();
+  await expect.poll(() => width(page.getByRole('img', { name: 'IMG_1.jpg' }))).toBe(2048);
+  await expect
+    .poll(() => [...remote.files.keys()].some((p) => p.startsWith('attachments/')), { timeout: 15_000 })
+    .toBe(true);
+
+  const other = await browser.newContext({ baseURL: 'http://localhost:4173/so-tay/' });
+  await serveFakeGitHub(other, remote);
+  const second = await other.newPage();
+  await connectAndOpen(second);
+  await expect.poll(() => width(second.getByRole('img', { name: 'IMG_1.jpg' }))).toBe(2048);
+  await other.close();
+  expect(errors).toEqual([]);
 });
 
 test('ghi đè rồi khôi phục bản cũ từ GitHub', async ({ page, context }) => {
@@ -148,31 +262,6 @@ test('ghi đè rồi khôi phục bản cũ từ GitHub', async ({ page, context
   await expect(page.getByLabel('Nội dung')).toHaveValue('Gạo ST25 10kg\nTrứng');
 });
 
-test('ghi một khoản chi từ màn hình chính không quá 4 lần chạm', async ({ page, context }) => {
-  await serveFakeGitHub(context);
-  await connectAndOpen(page);
-
-  let taps = 0;
-  const tap = async (name: string, role: 'link' | 'button' | 'radio' = 'button') => {
-    const target = page.getByRole(role, { name, exact: true });
-    // Chạm như ngón tay, tại chỗ đang thấy được: phải cuộn mới tới thì coi như chưa đạt.
-    const box = (await target.locator(role === 'radio' ? 'xpath=..' : 'xpath=.').boundingBox())!;
-    expect(box.y + box.height, name).toBeLessThanOrEqual(page.viewportSize()!.height);
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    taps++;
-  };
-  await tap('Thu chi', 'link');
-  await expect(page.getByRole('button', { name: 'Thêm khoản' })).toBeVisible();
-  await tap('Thêm khoản');
-  await expect(page.getByLabel('Số tiền')).toBeFocused();
-  await page.keyboard.type('45k');
-  await expect(page.getByText('45.000 ₫')).toBeVisible();
-  await tap('Ăn uống', 'radio');
-  await tap('Lưu');
-  await expect(page.getByRole('button', { name: /^Sửa khoản Ăn uống -45\.000 ₫/ })).toBeVisible();
-  expect(taps).toBeLessThanOrEqual(4);
-});
-
 test('xuất dữ liệu ra file rồi khôi phục lại', async ({ page, context }) => {
   await serveFakeGitHub(context);
   await connectAndOpen(page);
@@ -187,7 +276,7 @@ test('xuất dữ liệu ra file rồi khôi phục lại', async ({ page, conte
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Lưu file/ }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/^so-tay-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^qcnote-\d{4}-\d{2}-\d{2}\.json$/);
   const path = await download.path();
 
   await page.getByRole('link', { name: 'Ghi chú' }).click();

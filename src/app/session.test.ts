@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppDb } from '../data/db';
 import { saveConnection } from '../features/connect/connection';
 import { FakeRemote } from '../sync/fakeRemote';
-import { NetworkError } from '../sync/remote';
 import { type Session, startSession, watchConnection } from './session';
 
 const conn = { owner: 'ai-do', repo: 'kho', token: 'github_pat_BIA', expires_on: null };
@@ -21,24 +20,6 @@ afterEach(async () => {
   session?.stop();
   vi.unstubAllGlobals();
   await db.delete();
-});
-
-test('kéo dữ liệu xong mới thêm danh mục mặc định', async () => {
-  let release!: () => void;
-  const gate = new Promise<void>((r) => { release = r; });
-  remote.hook = (op) => (op === 'head' ? gate : undefined);
-  session = startSession(db, conn, remote);
-  await new Promise((r) => setTimeout(r, 20));
-  expect(await db.categories.count()).toBe(0);
-  release();
-  await vi.waitFor(async () => expect(await db.categories.count()).toBe(12));
-});
-
-test('chưa kéo được dữ liệu thì chưa thêm danh mục', async () => {
-  remote.hook = () => { throw new NetworkError(true); };
-  session = startSession(db, conn, remote);
-  await vi.waitFor(() => expect(session!.engine.getStatus().state).toBe('offline'));
-  expect(await db.categories.count()).toBe(0);
 });
 
 test('file đang hiện được ghi nhớ cho tới khi mọi nơi hiện nó đều đóng', () => {

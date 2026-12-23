@@ -1,13 +1,13 @@
 import type { AppDb } from '../data/db';
 import { pruneHistory } from '../data/history';
 import type { FileEntry, MonthSummary, Note, NoteStub, Transaction } from '../data/types';
-import { BadFileError, encodeFile, gitBlobSha, tableOf } from './codec';
+import { attachmentPath, BadFileError, encodeFile, gitBlobSha, tableOf } from './codec';
 import { addSummaries, makeMonthSummary } from './digest';
 import type { SyncEngine } from './engine';
 import { localRows, openFile, putDigest } from './localFiles';
 import { NetworkError, RateLimitError, type Remote } from './remote';
 
-/** Nội dung ghi chú và khoản thu chi không dùng trong ngần này ngày thì dọn khỏi máy. */
+/** Nội dung ghi chú, file đính kèm và khoản thu chi cũ không dùng trong ngần này ngày thì dọn khỏi máy. */
 export const KEEP_DAYS = 3;
 const DAY_MS = 86_400_000;
 const PURGE_EVERY_MS = 6 * 3_600_000;
@@ -88,6 +88,25 @@ export function createCache(db: AppDb, remote: Remote) {
       .toArray();
 
   return {
+    /** Nội dung một file đính kèm, tải về nếu máy chưa có. */
+    async openAttachment(sha: string): Promise<Loaded<Uint8Array<ArrayBuffer>>> {
+      try {
+        const here = await db.attachments.get(sha);
+        if (here) {
+          await db.attachments.update(sha, { last_used_at: Date.now() });
+          return { state: 'ready', value: here.data };
+        }
+        const data = await remote.download(sha);
+        // Máy kia có thể đã gửi phần chữ nhưng chưa gửi xong file.
+        if (!data) return { state: 'missing' };
+        if ((await gitBlobSha(data)) !== sha) throw new BadFileError(attachmentPath(sha));
+        await db.attachments.put({ sha, data, pending: 0, last_used_at: Date.now() });
+        return { state: 'ready', value: data };
+      } catch (e) {
+        return failed(e);
+      }
+    },
+
     monthRows,
 
     /** Mở một ghi chú, tải về nếu đã dọn. */
@@ -166,6 +185,11 @@ export function createCache(db: AppDb, remote: Remote) {
       for (let i = 0; i < paths.length; i += PURGE_BATCH) {
         count += await purgeFiles(paths.slice(i, i + PURGE_BATCH), oldest);
       }
+      await db.attachments
+        .where('last_used_at')
+        .below(oldest)
+        .and((a) => a.pending === 0)
+        .delete();
       await pruneHistory(db);
       return { files: count };
     },

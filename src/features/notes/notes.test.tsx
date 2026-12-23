@@ -14,7 +14,6 @@ import { createCache } from '../../sync/cache';
 import { createSyncEngine } from '../../sync/engine';
 import { FakeRemote } from '../../sync/fakeRemote';
 import { NetworkError } from '../../sync/remote';
-import { moveItem } from './ChecklistEditor';
 import { NoteEditor } from './NoteEditor';
 import { NotesPage } from './NotesPage';
 import { testNote } from './testNote';
@@ -148,48 +147,107 @@ test('lưu trữ rồi bấm Hoàn tác thì ghi chú trở lại y nguyên', as
   expect({ ...(await saved()), updated_at: 0 }).toEqual({ ...before, updated_at: 0 });
 });
 
-test('checklist: Enter thêm dòng, Backspace ở dòng trống xóa dòng, mục xong dồn xuống', async () => {
-  await add({ body: 'Gạo\nTrứng' });
+test('checklist cũ hiện thành chữ, không mất dòng nào; mở xem thì kho không đổi, sửa thì có lịch sử', async () => {
+  const items = [{ id: 'a', text: 'Gạo', done: false }, { id: 'b', text: 'Trứng', done: true }];
+  const before = await add({ kind: 'checklist', items });
+  show('/ghi-chu/n1');
+  const box = await bodyBox();
+  expect(box.value).toBe('☐ Gạo\n☑ Trứng');
+  await user.click(button(/Xong/));
+  await screen.findByText(/☐ Gạo/);
+  expect(await saved()).toEqual(before);
+
+  await user.click(screen.getByText(/☐ Gạo/));
+  await user.type(await bodyBox(), '\nSữa');
+  await user.click(button(/Xong/));
+  await vi.waitFor(async () =>
+    expect(await saved()).toMatchObject({ kind: 'text', body: '☐ Gạo\n☑ Trứng\nSữa', items: [] }),
+  );
+  expect((await session.repo.listHistory('notes', 'n1')).map((h) => (h.row as Note).items)).toEqual([items]);
+});
+
+const menuFor = async (text: string) => {
+  fireEvent.contextMenu(await screen.findByText(text), { clientX: 20, clientY: 20 });
+  return screen.findByRole('menu');
+};
+const choose = async (name: string, role = 'menuitem') =>
+  user.click(screen.getByRole(role, { name }));
+
+test('bấm chuột phải: ghim, đổi màu, lưu trữ rồi hoàn tác, xóa rồi hoàn tác', async () => {
+  await add({ body: 'Gạo' });
+  show();
+  await menuFor('Gạo');
+  await choose('Ghim');
+  await screen.findByText('Đã ghim');
+  await menuFor('Gạo');
+  await choose('Bạc hà', 'menuitemradio');
+  await vi.waitFor(async () => expect(await saved()).toMatchObject({ pinned: true, color: 'mint' }));
+  for (const [name, message] of [['Lưu trữ', 'Đã lưu trữ ghi chú'], ['Xóa', 'Đã xóa ghi chú']] as const) {
+    await menuFor('Gạo');
+    await choose(name);
+    await screen.findByText(message);
+    await vi.waitFor(() => expect(screen.queryByText('Gạo')).toBeNull());
+    await user.click(button('Hoàn tác'));
+    await screen.findByText('Gạo');
+  }
+  expect(await saved()).toMatchObject({ archived: false, deleted_at: null, pinned: true, color: 'mint' });
+});
+
+test('menu với ghi chú đã dọn: có mạng thì tải về rồi làm, mất mạng thì báo và không đổi gì', async () => {
+  await add({ title: 'Cũ', body: 'dài' });
+  await purgeAll();
+  show();
+  remote.hook = () => { throw new NetworkError(true); };
+  await menuFor('Cũ');
+  await choose('Xóa');
+  await screen.findByText(/cần có mạng/);
+  expect(await db.outbox.count()).toBe(0);
+  remote.hook = () => {};
+  await menuFor('Cũ');
+  await choose('Ghim');
+  await vi.waitFor(async () => expect(await saved()).toMatchObject({ pinned: true, body: 'dài' }));
+});
+
+test('ô ghi nhanh: Lưu hoặc Ctrl+Enter thành ghi chú, đang viết dở mà rời đi thì còn nguyên', async () => {
+  show();
+  const quick = () => screen.findByLabelText<HTMLTextAreaElement>('Ghi chú nhanh');
+  await user.type(await quick(), 'Gạo{Enter}Trứng');
+  cleanup();
+  show();
+  expect((await quick()).value).toBe('Gạo\nTrứng');
+  await user.click(button('Lưu'));
+  await user.type(await quick(), 'Sữa{Control>}{Enter}{/Control}');
+  await vi.waitFor(async () =>
+    expect((await db.notes.toArray()).map((n) => n.body).sort()).toEqual(['Gạo\nTrứng', 'Sữa']),
+  );
+  expect((await quick()).value).toBe('');
+  expect(localStorage.getItem('so-tay-quick-note')).toBeNull();
+});
+
+test('chèn file vào ghi chú, gỡ ra rồi hoàn tác', async () => {
+  await add({ body: 'a' });
   show('/ghi-chu/n1');
   await bodyBox();
-  await user.click(button('Đổi thành checklist'));
-  const boxes = () => screen.getAllByLabelText<HTMLTextAreaElement>('Nội dung mục');
-  const texts = () => boxes().map((b) => b.value);
-  expect(texts()).toEqual(['Gạo', 'Trứng']);
-
-  await user.type(boxes()[0]!, '{Enter}');
-  expect(texts()).toEqual(['Gạo', '', 'Trứng']);
-  expect(document.activeElement).toBe(boxes()[1]);
-  await user.keyboard('{Backspace}');
-  expect(texts()).toEqual(['Gạo', 'Trứng']);
-  expect(document.activeElement).toBe(boxes()[0]);
-
-  await user.click(screen.getByRole('checkbox', { name: 'Gạo' }));
-  expect(texts()).toEqual(['Trứng', 'Gạo']);
-  expect(screen.getByText('Đã xong (1)')).toBeDefined();
-
-  await user.click(button('Xóa mục: Trứng'));
+  await user.upload(screen.getByTestId('file-input'), new File(['xin chào'], 'hop-dong.pdf', { type: 'application/pdf' }));
+  await screen.findByText('hop-dong.pdf');
+  await user.click(button('Gỡ hop-dong.pdf'));
+  expect(screen.queryByText('hop-dong.pdf')).toBeNull();
   await user.click(button('Hoàn tác'));
-  await user.click(button('Hoàn tác'));
-  expect(texts()).toEqual(['Gạo', 'Trứng']);
+  await user.click(button(/Xong/));
+  await screen.findByText(/📎 1/);
+  const { attachments } = (await saved())!;
+  expect(attachments).toMatchObject([{ name: 'hop-dong.pdf', type: 'application/pdf' }]);
+  const stored = (await db.attachments.get(attachments![0]!.sha))!;
+  expect(new TextDecoder().decode(stored.data)).toBe('xin chào');
 });
 
-test('checklist: dán nhiều dòng thành nhiều mục', async () => {
-  await add({ kind: 'checklist', items: [{ id: 'a', text: '', done: false }] });
+test('file quá 20 MB thì báo, ghi chú không đổi', async () => {
+  const before = await add({ body: 'a' });
   show('/ghi-chu/n1');
-  await user.click(await screen.findByLabelText('Nội dung mục'));
-  await user.paste('Gạo\nTrứng\nSữa');
-  expect(screen.getAllByLabelText<HTMLTextAreaElement>('Nội dung mục').map((b) => b.value)).toEqual([
-    'Gạo', 'Trứng', 'Sữa',
-  ]);
-});
-
-test('kéo mục: chỉ đổi chỗ trong các mục chưa xong', () => {
-  const items = ['a', 'b', 'x', 'c'].map((id) => ({ id, text: id, done: id === 'x' }));
-  const order = (id: string, to: number) => moveItem(items, id, to).map((i) => i.id).join('');
-  expect([order('a', 1), order('c', 0), order('a', 99), order('x', 0)]).toEqual([
-    'bacx', 'cabx', 'bcax', 'abxc',
-  ]);
+  await bodyBox();
+  await user.upload(screen.getByTestId('file-input'), new File([new Uint8Array(21 * 1024 * 1024)], 'phim.mov'));
+  await screen.findByText(/phim\.mov lớn hơn 20 MB/);
+  expect([await saved(), await db.attachments.count()]).toEqual([before, 0]);
 });
 
 test('chỉ link http(s) bấm được, nội dung hiện dạng chữ thuần', async () => {
@@ -228,6 +286,7 @@ test('tìm toàn bộ nội dung thấy chữ ở cuối ghi chú đã dọn', a
   await purgeAll();
   show();
   await screen.findByText('Nhật ký');
+  await user.click(button('Mở tìm kiếm'));
   await user.type(screen.getByLabelText('Tìm ghi chú'), 'kho bau');
   await screen.findByText('Không tìm thấy ghi chú nào.');
   await user.click(button('Tìm trong toàn bộ nội dung'));
@@ -237,6 +296,7 @@ test('tìm toàn bộ nội dung thấy chữ ở cuối ghi chú đã dọn', a
 test('mở ghi chú từ kết quả tìm rồi quay lại vẫn còn kết quả tìm', async () => {
   await add({ title: 'Đi chợ', body: 'a' });
   show();
+  await user.click(button('Mở tìm kiếm'));
   await user.type(screen.getByLabelText('Tìm ghi chú'), 'di cho');
   await user.click(await screen.findByText('Đi chợ'));
   await bodyBox();

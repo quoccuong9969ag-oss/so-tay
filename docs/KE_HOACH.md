@@ -10,6 +10,24 @@
 
 ---
 
+# BẢN 2.0: QCNOTE (23/12/2026)
+
+Chủ dự án yêu cầu chuyển app thành app thuần ghi chú. Phần này thay cho những chỗ khác với nó ở dưới.
+
+| Việc | Quyết định |
+|---|---|
+| Tên | Hiện là **QCnote**. Giữ nguyên `so-tay` ở tên repo, địa chỉ trang, tên kho IndexedDB, khóa localStorage và trường `app` trong `meta.json`, file sao lưu, vì đổi là mất kết nối với dữ liệu cũ |
+| Thu chi | Bỏ giao diện, danh mục mặc định, xuất CSV. **Không xóa dữ liệu**: `types`, `codec`, `engine`, `cache` vẫn hiểu các bảng này để thay đổi chưa gửi lên được GitHub và bản sao lưu vẫn đủ |
+| Checklist | Bỏ. Ghi chú cũ hiện thành dòng `☐`/`☑` (`asText`); kho chỉ đổi khi người dùng sửa, bản checklist nằm trong lịch sử |
+| Thứ tự | `Note.position` (số lớn đứng trước), chưa kéo thì theo `created_at`. Sửa ghi chú không làm nó nhảy lên đầu. Dời một ghi chú thường chỉ ghi một file (`moveNote`) |
+| Cử chỉ | Chuột: kéo để dời, bấm phải mở menu. Cảm ứng: giữ 0,4 giây rồi kéo để dời, giữ rồi thả mở menu (`useSortable`) |
+| File đính kèm | `Note.attachments` chỉ giữ `sha, name, type, size`. Nội dung ở `attachments/<sha>`, trên máy ở bảng `attachments` (Dexie version 2). Gửi sau phần chữ, trong commit riêng, để file lớn hỏng không giữ chân ghi chú. Dọn sau 3 ngày như ghi chú. Không bao giờ xóa trên GitHub, vì bản cũ trong lịch sử còn dùng |
+| An toàn | Không mở file đính kèm bằng địa chỉ `blob:` trong tab, vì HTML hay SVG sẽ chạy mã với quyền của app; chỉ hiện các loại ảnh ở `isImage`, còn lại là tải xuống. CSP thêm `blob:` cho `img-src` |
+| Tương thích | Hai trường mới không bắt buộc, app 1.0 đọc được và giữ nguyên, nên `schema` vẫn là 1 |
+| Icon iOS | Web app không khai báo được icon riêng cho sáng và tối. Icon nền trắng, hình xanh ngọc, để iOS bản mới có thể tự làm tối. Chưa kiểm chứng trên máy thật |
+
+---
+
 # PHẦN A. THIẾT KẾ
 
 ## A1. Hai repo

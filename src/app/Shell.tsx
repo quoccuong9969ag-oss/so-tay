@@ -6,7 +6,6 @@ import { Toast } from './Toast';
 const REMIND_DAYS = 14;
 
 const TABS = [
-  { to: '/thu-chi', label: 'Thu chi', icon: 'M3 7h18v12H3zM3 11h18M16 15h2' },
   { to: '/ghi-chu', label: 'Ghi chú', icon: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3' },
   { to: '/cai-dat', label: 'Cài đặt', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4' },
 ];

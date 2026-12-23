@@ -1,6 +1,6 @@
-# Sổ Tay
+# QCnote
 
-Web app cá nhân gồm ghi chú và sổ thu chi, cài được lên iPhone, dùng được khi mất mạng.
+Web app ghi chú cá nhân, cài được lên iPhone, dùng được khi mất mạng. Trước bản 2.0 app tên là Sổ Tay.
 Dữ liệu nằm trên máy và trong một repo GitHub private của bạn. Cách app hoạt động ghi trong
 [kế hoạch](docs/KE_HOACH.md).
 
@@ -11,6 +11,17 @@ Dữ liệu nằm trên máy và trong một repo GitHub private của bạn. C�
 3. Mở app từ biểu tượng mới rồi kết nối GitHub theo mục dưới. App ngoài màn hình chính và tab
    Safari lưu dữ liệu riêng, nên hãy kết nối ngay trong app.
 4. Chờ mục Cài đặt báo đã đồng bộ và dùng được khi mất mạng.
+
+iPhone chụp lại tên và icon lúc cài, nên muốn đổi sang tên và icon mới thì phải xóa app ngoài màn
+hình chính rồi thêm lại. **Xóa app là xóa cả dữ liệu trong máy và token**: trước khi xóa, mở Cài đặt,
+chờ báo "Không có gì chờ gửi", và chuẩn bị sẵn token.
+
+## Dùng nhanh
+
+- **Ghi nhanh:** viết vào ô "Ghi chú…" rồi bấm Lưu (hoặc Ctrl+Enter). Nút ảnh bên phải để chèn ảnh, file.
+- **Sắp xếp:** kéo bằng chuột; trên điện thoại nhấn giữ rồi kéo.
+- **Menu:** bấm chuột phải vào ghi chú; trên điện thoại nhấn giữ rồi thả tại chỗ.
+- **Ảnh và file:** tối đa 20 MB mỗi file. Ảnh chụp lớn được thu còn cạnh dài 2048 điểm ảnh.
 
 ## Tạo và thay token
 
@@ -33,7 +44,10 @@ Thay đổi chưa gửi lên GitHub từ máy bị mất sẽ không lấy lại
 - **Lỡ sửa hoặc xóa:** bấm Hoàn tác, hoặc mở mục đó rồi xem Lịch sử. Ghi chú đã xóa nằm trong
   Thùng rác. Bản cũ hơn 3 ngày được tải từ lịch sử của GitHub.
 - **Máy mới:** cài app rồi kết nối tới repo dữ liệu, mọi thứ tự tải về.
-- **Từ file sao lưu:** vào Cài đặt, "Xuất và khôi phục". Mục khác với file được đưa về như trong
+- **Sổ thu chi cũ:** app không còn hiện, nhưng dữ liệu vẫn ở thư mục `transactions/` của repo dữ liệu
+  và trong file sao lưu.
+- **Từ file sao lưu:** file chỉ có chữ, còn ảnh và file đính kèm nằm ở thư mục `attachments/` của repo dữ
+  liệu. Vào Cài đặt, "Xuất và khôi phục". Mục khác với file được đưa về như trong
   file, bản đang có vào lịch sử, mục không có trong file thì giữ nguyên.
 
 ## Chạy trên máy

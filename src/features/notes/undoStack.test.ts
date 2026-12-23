@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Content, createUndoStack } from './undoStack';
 
-const text = (body: string): Content => ({ kind: 'text', title: '', body, items: [] });
-const item = (id: string, t: string, done = false) => ({ id, text: t, done });
-const list = (...items: Content['items']): Content => ({ kind: 'checklist', title: '', body: '', items });
+const text = (body: string): Content => ({ title: '', body, attachments: undefined });
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -83,13 +81,12 @@ test('gõ sang ô khác là bước mới', () => {
   expect(s.undo()).toMatchObject({ title: 'a', body: '' });
 });
 
-test('tích, xóa, kéo mục checklist và đổi kiểu đều hoàn tác được', () => {
-  const [a, b] = [item('a', 'Gạo'), item('b', 'Trứng')];
-  const states = [list(a, b), list({ ...a, done: true }, b), list(b, { ...a, done: true }), list(b), text('Trứng')];
+test('chèn rồi gỡ ảnh đều hoàn tác được, chữ giữ nguyên', () => {
+  const image = { sha: 'a', name: 'a.png', type: 'image/png', size: 1 };
+  const states = [text('Gạo'), { ...text('Gạo'), attachments: [image] }, { ...text('Gạo'), attachments: [] }];
   const s = createUndoStack(states[0]!);
   states.slice(1).forEach((c) => s.push(c));
-  for (const c of states.slice(0, -1).reverse()) expect(s.undo()).toEqual(c);
-  for (const c of states.slice(1)) expect(s.redo()).toEqual(c);
+  expect([s.undo(), s.undo(), s.redo()]).toEqual([states[1], states[0], states[1]]);
 });
 
 test('sau ↶ mà gõ tiếp thì ↷ bị xóa', () => {
