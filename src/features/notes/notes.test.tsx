@@ -309,6 +309,7 @@ test('thùng rác: lấy lại được cả ghi chú đã dọn khỏi máy', a
   await session.repo.softDelete('notes', 'n1');
   await purgeAll();
   show('/ghi-chu/thung-rac');
+  expect(screen.getByText(/tự bị xóa hẳn sau 30 ngày/)).toBeDefined();
   const card = (await screen.findByText('Bỏ đi')).closest('li')!;
   await user.click(within(card).getByRole('button', { name: 'Lấy lại' }));
   await screen.findByText('Thùng rác đang trống.');

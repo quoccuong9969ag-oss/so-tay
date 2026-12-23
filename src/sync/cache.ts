@@ -6,6 +6,7 @@ import { addSummaries, makeMonthSummary } from './digest';
 import type { SyncEngine } from './engine';
 import { localRows, openFile, putDigest } from './localFiles';
 import { NetworkError, RateLimitError, type Remote } from './remote';
+import { isPurged } from './trash';
 
 /** Nội dung ghi chú, file đính kèm và khoản thu chi cũ không dùng trong ngần này ngày thì dọn khỏi máy. */
 export const KEEP_DAYS = 3;
@@ -112,13 +113,14 @@ export function createCache(db: AppDb, remote: Remote) {
     /** Mở một ghi chú, tải về nếu đã dọn. */
     async openNote(id: string): Promise<Loaded<Note>> {
       try {
-        if (!(await db.notes.get(id)) && !(await db.stubs.get(id))) return { state: 'missing' };
+        const known = (await db.notes.get(id)) ?? (await db.stubs.get(id));
+        if (!known || isPurged(known)) return { state: 'missing' };
         await openFile(db, remote, `notes/${id}.json`);
       } catch (e) {
         return failed(e);
       }
       const value = await db.notes.get(id);
-      return value ? { state: 'ready', value } : { state: 'missing' };
+      return value && !isPurged(value) ? { state: 'ready', value } : { state: 'missing' };
     },
 
     /** Mọi khoản có `occurred_on` trong tháng, tải về các file còn thiếu. */
@@ -133,13 +135,13 @@ export function createCache(db: AppDb, remote: Remote) {
       return { state: 'ready', value: await monthRows(month) };
     },
 
-    /** Mọi ghi chú, mới sửa trước. Ghi chú đã dọn thì là bản rút gọn. */
+    /** Mọi ghi chú chưa xóa hẳn, mới sửa trước. Ghi chú đã dọn thì là bản rút gọn. */
     async listNotes(): Promise<(Note | NoteStub)[]> {
       const all = await db.transaction('r', db.notes, db.stubs, async () => [
         ...(await db.notes.toArray()),
         ...(await db.stubs.toArray()),
       ]);
-      return all.sort((a, b) => b.updated_at - a.updated_at || (a.id < b.id ? -1 : 1));
+      return all.filter((n) => !isPurged(n)).sort((a, b) => b.updated_at - a.updated_at || (a.id < b.id ? -1 : 1));
     },
 
     /** Tổng của một tháng. Không cần mạng, kể cả khi các khoản đã dọn. */

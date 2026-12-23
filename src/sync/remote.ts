@@ -15,13 +15,13 @@ export interface Remote {
   upload(data: Uint8Array): Promise<string>;
   /**
    * Trả về commit mới. Ném StaleHeadError nếu `parent` không còn là commit mới nhất.
-   * `files`: đường dẫn -> chữ. `uploaded`: đường dẫn -> SHA của nội dung đã tải lên.
+   * `files`: đường dẫn -> chữ. `uploaded`: đường dẫn -> SHA của nội dung đã tải lên, null là xóa file.
    */
   commit(
     parent: string,
     files: Map<string, string>,
     message: string,
-    uploaded?: Map<string, string>,
+    uploaded?: Map<string, string | null>,
   ): Promise<string>;
   /** Các commit có đổi file này, mới trước. `page` tính từ 1. */
   versions(path: string, page: number): Promise<{ commit: string; date: number }[]>;

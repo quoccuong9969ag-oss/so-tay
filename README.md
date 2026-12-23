@@ -42,7 +42,8 @@ Thay đổi chưa gửi lên GitHub từ máy bị mất sẽ không lấy lại
 ## Lấy lại dữ liệu
 
 - **Lỡ sửa hoặc xóa:** bấm Hoàn tác, hoặc mở mục đó rồi xem Lịch sử. Ghi chú đã xóa nằm trong
-  Thùng rác. Bản cũ hơn 3 ngày được tải từ lịch sử của GitHub.
+  Thùng rác 30 ngày rồi tự bị xóa hẳn cùng ảnh và file đính kèm. Sau đó app không lấy lại được nữa,
+  nhưng nội dung vẫn còn trong các commit cũ của repo dữ liệu. Bản cũ hơn 3 ngày được tải từ lịch sử của GitHub.
 - **Máy mới:** cài app rồi kết nối tới repo dữ liệu, mọi thứ tự tải về.
 - **Sổ thu chi cũ:** app không còn hiện, nhưng dữ liệu vẫn ở thư mục `transactions/` của repo dữ liệu
   và trong file sao lưu.

@@ -129,3 +129,9 @@ test('file xuất không chứa token', async () => {
   await saveConnection(A.db, { owner: 'ai-do', repo: 'kho', token: 'github_pat_BIA', expires_on: null });
   expect(JSON.stringify(await json(A))).not.toMatch(/github_pat_BIA|ai-do/);
 });
+
+test('ghi chú đã xóa hẳn khỏi thùng rác không vào bản sao lưu', async () => {
+  await A.db.notes.update('n2', { deleted_at: Date.now() - 31 * 86_400_000 });
+  await A.engine.sync();
+  expect((await A.backup.exportJson()).data.notes.map((x) => x.id)).toEqual(['n1']);
+});

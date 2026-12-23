@@ -15,6 +15,7 @@ export function makeStub(note: Note): NoteStub {
     archived: note.archived,
     ...(note.attachments && { attachments: note.attachments }),
     ...(note.position !== undefined && { position: note.position }),
+    ...(note.purged && { purged: note.purged }),
     created_at: note.created_at,
     deleted_at: note.deleted_at,
     updated_at: note.updated_at,

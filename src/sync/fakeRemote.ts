@@ -102,14 +102,18 @@ export class FakeRemote implements Remote {
     parent: string,
     files: Map<string, string>,
     message: string,
-    uploaded = new Map<string, string>(),
+    uploaded = new Map<string, string | null>(),
     sha?: string,
   ) {
     await this.on('commit', parent);
     if (parent !== this.current) throw new StaleHeadError();
-    for (const s of uploaded.values()) if (!this.binaries.has(s)) throw new Error(`Chưa tải lên ${s}`);
-    const binaries = [...uploaded].map(([path, s]): [string, string] => [path, BINARY + s]);
-    const id = this.append(new Map([...this.files, ...files, ...binaries]), message, sha);
+    for (const s of uploaded.values()) if (s !== null && !this.binaries.has(s)) throw new Error(`Chưa tải lên ${s}`);
+    const next = new Map([...this.files, ...files]);
+    for (const [path, s] of uploaded) {
+      if (s !== null) next.set(path, BINARY + s);
+      else if (!next.delete(path)) throw new Error(`Không có ${path} để xóa`);
+    }
+    const id = this.append(next, message, sha);
     await this.on('committed', id);
     return id;
   }

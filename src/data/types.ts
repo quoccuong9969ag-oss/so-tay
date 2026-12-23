@@ -66,6 +66,8 @@ export interface Note extends Base {
   attachments?: Attachment[];
   /** Chỗ đứng do người dùng kéo tới, lớn thì đứng trước. Chưa kéo thì xếp theo lúc tạo. */
   position?: number;
+  /** Đã xóa hẳn khỏi thùng rác: nội dung không còn, chỉ là dấu cho máy khác (xem `sync/trash.ts`). */
+  purged?: true;
 }
 
 export interface RowMap {
