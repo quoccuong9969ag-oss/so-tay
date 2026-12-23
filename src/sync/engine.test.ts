@@ -116,14 +116,55 @@ describe('hai máy', () => {
     );
     expect(old.some((text) => text?.includes('bản A'))).toBe(true);
   });
+});
 
-  test('hai máy cùng thêm danh mục mặc định thì không có xung đột', async () => {
-    await A.repo.seedCategories();
-    await B.repo.seedCategories();
+describe('file đính kèm', () => {
+  const data = new Uint8Array([1, 2, 250]);
+  const withFile = async () => {
+    const sha = await A.repo.addAttachment(data);
+    const attachments = [{ sha, name: 'a.png', type: 'image/png', size: 3 }];
+    await A.repo.putRow('notes', { ...note(), attachments });
+    return sha;
+  };
+
+  test('lên GitHub, máy kia thấy trong ghi chú; đồng bộ lại không gửi nữa', async () => {
+    const sha = await withFile();
+    await sync(A, B);
+    expect(remote.binaries.get(sha)).toEqual(data);
+    expect(remote.files.has(`attachments/${sha}`)).toBe(true);
+    expect((await B.db.notes.get('n1'))?.attachments).toEqual((await A.db.notes.get('n1'))?.attachments);
+    const commits = remote.commits.size;
     await sync(A, B, A);
-    expect(await A.db.categories.count()).toBe(12);
-    expect([...remote.files.keys()].filter((p) => p.startsWith('conflicts/'))).toEqual([]);
-    await expectConverged();
+    expect(remote.commits.size).toBe(commits);
+    expect(remote.count('upload')).toBe(1);
+  });
+
+  test('gửi file hỏng: phần chữ vẫn lên, file còn chờ', async () => {
+    const sha = await withFile();
+    remote.hook = (op) => { if (op === 'upload') throw new NetworkError(true); };
+    await A.engine.sync();
+    expect(A.engine.getStatus()).toMatchObject({ state: 'offline', pending: 1 });
+    expect(remote.files.has('notes/n1.json')).toBe(true);
+    remote.hook = () => {};
+    at(600);
+    await sync(A);
+    expect(remote.files.has(`attachments/${sha}`)).toBe(true);
+    expect(A.engine.getStatus().pending).toBe(0);
+  });
+
+  test('máy khác ghi chen vào, hoặc mất mạng ngay sau khi GitHub đã nhận: không gửi lại nội dung', async () => {
+    const sha = await withFile();
+    let step = 0;
+    remote.hook = (op) => {
+      if (op === 'upload') remote.edit('README.md', 'x');
+      if (op === 'committed' && remote.files.has(`attachments/${sha}`) && step++ === 0) throw new NetworkError(true);
+    };
+    await A.engine.sync();
+    expect(A.engine.getStatus()).toMatchObject({ state: 'offline', pending: 1 });
+    const commits = remote.commits.size;
+    await sync(A);
+    expect([remote.commits.size, remote.count('upload')]).toEqual([commits, 1]);
+    expect(await A.db.attachments.get(sha)).toMatchObject({ pending: 0 });
   });
 });
 
@@ -177,14 +218,14 @@ describe('gửi', () => {
   });
 
   test('đổi cả danh mục và khoản chi: nằm trong một commit, thông điệp không lộ nội dung', async () => {
-    await A.repo.seedCategories();
+    await A.repo.putRow('categories', { id: 'c1', kind: 'expense', name: 'Ăn uống', icon: '🍜', color: '#ea580c', sort_order: 0 });
     await A.repo.putRow('transactions', tx('a', { note: 'bí mật' }));
     const before = remote.commits.size;
     await sync(A);
     expect(remote.commits.size).toBe(before + 1);
     expect([...remote.files.keys()].sort()).toEqual(
       ['README.md', 'categories.json', 'meta.json', DEC].sort());
-    expect([...remote.commits.values()].at(-1)!.message).toBe('sync: 13 thay đổi');
+    expect([...remote.commits.values()].at(-1)!.message).toBe('sync: 2 thay đổi');
   });
 
   test('sửa rồi sửa lại như cũ thì vẫn gửi được và hết hàng chờ', async () => {

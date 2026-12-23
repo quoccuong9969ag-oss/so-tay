@@ -1,4 +1,5 @@
 import type { AppDb } from '../../data/db';
+import { unsentCount } from '../../data/unsent';
 import { todayLocal } from '../../lib/dates';
 import type { GitHubConfig } from '../../sync/github';
 import type { Remote } from '../../sync/remote';
@@ -37,7 +38,7 @@ export function parseConnection(form: ConnectionForm): Connection {
 export async function verifyConnection(remote: Pick<Remote, 'check'>): Promise<void> {
   if (!(await remote.check()).isPrivate) {
     throw new Error(
-      'Repo này đang công khai, ai cũng đọc được ghi chú và thu chi của bạn. ' +
+      'Repo này đang công khai, ai cũng đọc được ghi chú của bạn. ' +
         'Hãy chuyển repo sang private rồi kết nối lại.',
     );
   }
@@ -54,12 +55,7 @@ const sameRepo = (a: Connection, b: Connection) =>
 export async function wouldReplaceData(db: AppDb, next: Connection): Promise<boolean> {
   const current = await loadConnection(db);
   if (!current || sameRepo(current, next)) return false;
-  const counts = await Promise.all([db.files.count(), db.outbox.count(), db.conflicts.count()]);
-  return counts.some((c) => c > 0);
-}
-
-export async function unsentCount(db: AppDb): Promise<number> {
-  return (await db.outbox.count()) + (await db.conflicts.count());
+  return (await db.files.count()) + (await unsentCount(db)) > 0;
 }
 
 export async function saveConnection(db: AppDb, next: Connection): Promise<void> {
@@ -79,14 +75,15 @@ export async function disconnect(db: AppDb): Promise<void> {
 
 /**
  * Xóa dữ liệu của kết nối cũ, nếu lần trước có yêu cầu. Chạy lúc mở app, trước khi đồng bộ:
- * xóa ngay lúc bấm thì lượt đồng bộ đang dở có thể ghi dữ liệu cũ trở lại.
+ * xóa ngay lúc bấm thì lượt đồng bộ đang dở có thể ghi dữ liệu cũ trở lại. Trả về true nếu đã xóa.
  */
-export async function applyReset(db: AppDb): Promise<void> {
-  await db.transaction('rw', db.tables, async () => {
-    if (!(await db.meta.get(RESET))) return;
+export async function applyReset(db: AppDb): Promise<boolean> {
+  return db.transaction('rw', db.tables, async () => {
+    if (!(await db.meta.get(RESET))) return false;
     const connection = await db.meta.get(KEY);
     await Promise.all(db.tables.map((t) => t.clear()));
     if (connection) await db.meta.put(connection);
+    return true;
   });
 }
 

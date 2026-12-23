@@ -18,7 +18,7 @@ export function StoragePage() {
     const total = (prefix: string) => files.filter((f) => f.path.startsWith(prefix)).length;
     return {
       notes: { total: total('notes/'), away: away('notes/') },
-      months: { total: total('transactions/'), away: away('transactions/') },
+      attachments: await db.attachments.count(),
       history: await db.history.count(),
     };
   }, [db]);
@@ -42,10 +42,8 @@ export function StoragePage() {
             <dd>
               {counts.notes.total - counts.notes.away}/{counts.notes.total}
             </dd>
-            <dt>Tháng thu chi có đủ khoản</dt>
-            <dd>
-              {counts.months.total - counts.months.away}/{counts.months.total}
-            </dd>
+            <dt>Ảnh và file đang có trên máy</dt>
+            <dd>{counts.attachments}</dd>
             <dt>Bản cũ trong lịch sử</dt>
             <dd>{counts.history}</dd>
           </>
@@ -54,8 +52,8 @@ export function StoragePage() {
         <dd>{persisted === undefined ? 'Không rõ' : persisted ? 'Có' : 'Không'}</dd>
       </dl>
       <p className="muted">
-        Ghi chú và tháng thu chi không mở trong {KEEP_DAYS} ngày được dọn khỏi máy để app nhẹ. Bản
-        đầy đủ vẫn ở GitHub và tự tải về khi bạn mở.
+        Ghi chú, ảnh và file không mở trong {KEEP_DAYS} ngày được dọn khỏi máy để app nhẹ. Bản đầy đủ
+        vẫn ở GitHub và tự tải về khi bạn mở.
       </p>
     </div>
   );

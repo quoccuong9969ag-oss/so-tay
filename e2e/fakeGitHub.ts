@@ -6,6 +6,7 @@ import { StaleHeadError } from '../src/sync/remote';
 export async function serveFakeGitHub(context: BrowserContext, remote = new FakeRemote()) {
   const trees = new Map<string, Map<string, string>>();
   const commits = new Map<string, { parent: string; tree: string; message: string }>();
+  const uploads = new Map<string, Map<string, string>>();
   const state = { remote, isPrivate: true };
 
   await context.route('https://api.github.com/**', async (route: Route) => {
@@ -26,7 +27,11 @@ export async function serveFakeGitHub(context: BrowserContext, remote = new Fake
       });
     }
     if (key === 'GET ') return reply({ private: state.isPrivate });
-    if (key === 'POST /git/blobs') return reply({ sha: 'blob' }, 201);
+    if (key === 'POST /git/blobs') {
+      const body = request.postDataJSON() as { content: string; encoding: string };
+      if (body.encoding !== 'base64') return reply({ sha: 'blob' }, 201);
+      return reply({ sha: await remote.upload(new Uint8Array(Buffer.from(body.content, 'base64'))) }, 201);
+    }
     if (key === 'GET /git/ref/heads/main') return reply({ object: { sha: await remote.head() } });
     if (key.startsWith('GET /git/trees/')) {
       const tree = await remote.tree(path.split('/').at(-1)!);
@@ -36,6 +41,11 @@ export async function serveFakeGitHub(context: BrowserContext, remote = new Fake
       });
     }
     if (key.startsWith('GET /git/blobs/')) {
+      const file = remote.binaries.get(path.split('/').at(-1)!);
+      if (file) {
+        const headers = { 'access-control-allow-origin': '*' };
+        return route.fulfill({ body: Buffer.from(file), headers });
+      }
       const text = await remote.blob(path.split('/').at(-1)!);
       return reply({ content: Buffer.from(text).toString('base64') });
     }
@@ -57,9 +67,14 @@ export async function serveFakeGitHub(context: BrowserContext, remote = new Fake
       return route.fulfill({ body: text, headers: { 'access-control-allow-origin': '*' } });
     }
     if (key === 'POST /git/trees') {
-      const body = request.postDataJSON() as { tree: { path: string; content: string }[] };
+      const body = request.postDataJSON() as {
+        tree: { path: string; content?: string; sha?: string }[];
+      };
       const sha = `tree-${trees.size}`;
-      trees.set(sha, new Map(body.tree.map((f) => [f.path, f.content])));
+      const pick = (field: 'content' | 'sha') =>
+        new Map(body.tree.flatMap((f): [string, string][] => (f[field] === undefined ? [] : [[f.path, f[field]]])));
+      trees.set(sha, pick('content'));
+      uploads.set(sha, pick('sha'));
       return reply({ sha }, 201);
     }
     if (key === 'POST /git/commits') {
@@ -72,7 +87,8 @@ export async function serveFakeGitHub(context: BrowserContext, remote = new Fake
       const { sha } = request.postDataJSON() as { sha: string };
       const commit = commits.get(sha)!;
       try {
-        await remote.commit(commit.parent, trees.get(commit.tree)!, commit.message, sha);
+        const { parent, tree, message } = commit;
+        await remote.commit(parent, trees.get(tree)!, message, uploads.get(tree), sha);
         return await reply({});
       } catch (e) {
         if (e instanceof StaleHeadError) return reply({}, 422);

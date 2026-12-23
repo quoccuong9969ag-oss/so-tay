@@ -7,12 +7,13 @@ import { applyTheme, loadTheme } from './app/theme';
 import './app/theme.css';
 import { db } from './data/db';
 import { applyReset, loadConnection } from './features/connect/connection';
+import { clearQuickText } from './features/notes/quickText';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Thiếu phần tử #root trong index.html');
 
 async function start(container: HTMLElement): Promise<void> {
-  await applyReset(db);
+  if (await applyReset(db)) clearQuickText();
   const connection = await loadConnection(db);
   watchConnection(db, connection, () => location.reload());
   const session = connection && startSession(db, connection);

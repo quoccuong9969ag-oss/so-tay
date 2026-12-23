@@ -111,6 +111,20 @@ describe('ghi', () => {
     await expect(remote.commit('C0', new Map(), 'm')).rejects.toThrow(StaleHeadError);
   });
 
+  test('file đính kèm: gửi dạng base64, đưa vào cây bằng SHA, đọc lại nguyên từng byte', async () => {
+    const data = Uint8Array.from({ length: 70_000 }, (_, i) => i % 256);
+    reply(json({ sha: 'S' }, 201), ...ok(), json({}), new Response(data), json({}, 404));
+    expect(await remote.upload(data)).toBe('S');
+    expect(sent(0)).toMatchObject({ url: `${API}/git/blobs`, body: {
+      encoding: 'base64', content: Buffer.from(data).toString('base64') } });
+    await remote.commit('C0', new Map(), 'm', new Map([['attachments/S', 'S']]));
+    expect(sent(2).body).toMatchObject({
+      tree: [{ path: 'attachments/S', mode: '100644', type: 'blob', sha: 'S' }] });
+    expect(await remote.download('S')).toEqual(data);
+    expect(sent(5).headers.get('accept')).toBe('application/vnd.github.raw+json');
+    expect(await remote.download('S')).toBeNull();
+  });
+
   test('422 ở bước khác không phải StaleHeadError', async () => {
     reply(json({ tree: { sha: 'T0' } }), json({}, 422));
     await expect(remote.commit('C0', new Map(), 'm')).rejects.not.toThrow(StaleHeadError);

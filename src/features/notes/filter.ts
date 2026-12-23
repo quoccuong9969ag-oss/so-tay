@@ -1,5 +1,6 @@
 import type { Note, NoteStub } from '../../data/types';
 import { fold } from '../../lib/text';
+import { byPosition } from './order';
 
 export type NoteView = 'active' | 'archived' | 'trash';
 export interface NoteQuery {
@@ -17,6 +18,7 @@ const searchText = (n: Note | NoteStub) =>
       n.title,
       ...('stub' in n ? [n.snippet] : [n.body, ...n.items.map((i) => i.text)]),
       ...n.labels,
+      ...(n.attachments ?? []).map((a) => a.name),
     ].join('\n'),
   );
 
@@ -29,7 +31,7 @@ export function filterNotes(notes: (Note | NoteStub)[], { text, label, view }: N
       const haystack = words.length > 0 ? searchText(n) : '';
       return words.every((w) => haystack.includes(w));
     })
-    .sort((a, b) => b.updated_at - a.updated_at || (a.id < b.id ? -1 : 1));
+    .sort(view === 'trash' ? (a, b) => b.updated_at - a.updated_at : byPosition);
   const isPinned = (n: Note | NoteStub) => n.pinned && view !== 'trash';
   return { pinned: found.filter(isPinned), others: found.filter((n) => !isPinned(n)) };
 }

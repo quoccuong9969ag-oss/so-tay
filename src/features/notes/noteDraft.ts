@@ -1,13 +1,14 @@
 import type { Repo } from '../../data/repo';
 import type { Note } from '../../data/types';
 import { canonicalJson } from '../../lib/json';
+import { asText } from './noteToText';
 import { contentOf, createUndoStack } from './undoStack';
 
 const SAVE_AFTER_MS = 500;
 const SNAPSHOT_EVERY_MS = 5 * 60_000;
 
 export type NotePatch = Partial<
-  Pick<Note, 'kind' | 'title' | 'body' | 'items' | 'color' | 'labels' | 'pinned' | 'archived'>
+  Pick<Note, 'title' | 'body' | 'attachments' | 'color' | 'labels' | 'pinned' | 'archived'>
 >;
 
 export interface DraftState {
@@ -19,18 +20,18 @@ export interface DraftState {
   error: string | null;
 }
 
-const isBlank = (n: Note) =>
-  !n.title.trim() && !n.body.trim() && n.items.every((i) => !i.text.trim());
+const isBlank = (n: Note) => !n.title.trim() && !n.body.trim() && !n.attachments?.length;
 
-/** Hai bản hiện ra giống hệt nhau. */
+/** Hai bản hiện ra giống hệt nhau. Chỗ đứng trong danh sách không tính. */
 const looksSame = (a: Note, b: Note) => {
   const key = (n: Note) =>
-    canonicalJson({ ...n, created_at: 0, updated_at: 0, deleted_at: n.deleted_at !== null });
+    canonicalJson({ ...n, created_at: 0, updated_at: 0, deleted_at: n.deleted_at !== null, position: 0 });
   return key(a) === key(b);
 };
 
 /** Một ghi chú đang mở để soạn: tự lưu, hoàn tác từng bước, và không để mất bản nào. */
-export function createNoteDraft(repo: Repo, initial: Note, isNew = false) {
+export function createNoteDraft(repo: Repo, stored: Note, isNew = false) {
+  const initial = asText(stored);
   const listeners = new Set<() => void>();
   let stack = createUndoStack(contentOf(initial));
   let state: DraftState = {
@@ -70,7 +71,7 @@ export function createNoteDraft(repo: Repo, initial: Note, isNew = false) {
     try {
       const row = await repo.putRow('notes', note, {
         snapshot(old) {
-          if (old.updated_at !== base) foreign = old;
+          if (old.updated_at !== base) foreign = asText(old);
           const due = foreign !== null || Date.now() - lastSnapshot >= SNAPSHOT_EVERY_MS;
           if (due) lastSnapshot = Date.now();
           return due;
@@ -126,8 +127,9 @@ export function createNoteDraft(repo: Repo, initial: Note, isNew = false) {
     flush,
 
     /** Báo kho vừa có một bản của ghi chú này. */
-    receive: (row: Note) =>
+    receive: (received: Note) =>
       enqueue(() => {
+        const row = asText(received);
         if (row.updated_at <= base) return;
         if (edited && !looksSame(row, state.note)) {
           set({ other: row });
@@ -175,11 +177,11 @@ export function createNoteDraft(repo: Repo, initial: Note, isNew = false) {
       await enqueue(async () => {
         if (dirty) return;
         const before = state.note;
-        const row = await repo.restoreVersion('notes', version);
+        const row = await repo.restoreVersion('notes', asText(version));
         base = row.updated_at;
         lastSnapshot = Date.now();
         edited = true;
-        stack.push(contentOf(version), { separate: true });
+        stack.push(contentOf(asText(version)), { separate: true });
         set({ note: row as Note });
         replaced = before;
       });

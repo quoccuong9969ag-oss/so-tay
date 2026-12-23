@@ -1,9 +1,8 @@
 import { monthOf } from '../lib/dates';
-import { pathOf } from '../sync/codec';
+import { gitBlobSha, pathOf } from '../sync/codec';
 import type { AppDb } from './db';
 import * as history from './history';
 import { sameContent } from './rows';
-import { defaultCategories } from './seed';
 import type { Draft, HistoryEntry, Row, RowMap, TableName, Transaction } from './types';
 
 type Change = {
@@ -167,16 +166,20 @@ export function createRepo(db: AppDb) {
       return count;
     },
 
-    /** Thêm các danh mục mặc định còn thiếu; không đụng tới danh mục đã sửa hoặc đã xóa. */
-    async seedCategories(): Promise<void> {
-      const added = await db.transaction('rw', db.categories, db.outbox, async () => {
-        const existing = new Set(await db.categories.toCollection().primaryKeys());
-        const missing = defaultCategories().filter((c) => !existing.has(c.id));
-        await db.categories.bulkAdd(missing);
-        await db.outbox.bulkPut(missing.map((c) => ({ table: 'categories' as const, id: c.id })));
-        return missing.length;
+    /** Cất nội dung một file đính kèm và chờ gửi. Gọi trước khi ghi chú nhắc tới nó. */
+    async addAttachment(data: Uint8Array<ArrayBuffer>): Promise<string> {
+      const sha = await gitBlobSha(data); // ngoài giao dịch, vì phải chờ crypto
+      await db.transaction('rw', db.attachments, async () => {
+        const known = await db.attachments.get(sha);
+        await db.attachments.put({
+          sha,
+          data,
+          pending: known?.pending ?? 1,
+          last_used_at: Date.now(),
+        });
       });
-      if (added > 0) notify();
+      notify();
+      return sha;
     },
 
     /** Gọi `cb` sau mỗi thay đổi trên máy. Trả về hàm hủy đăng ký. */

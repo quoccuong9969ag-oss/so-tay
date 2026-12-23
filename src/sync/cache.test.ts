@@ -107,11 +107,11 @@ describe('khi nào dọn', () => {
   });
 
   test('danh mục và ngân sách không bao giờ bị dọn', async () => {
-    await A.repo.seedCategories();
+    await A.repo.putRow('categories', { id: 'c1', kind: 'expense', name: 'Ăn uống', icon: '🍜', color: '#ea580c', sort_order: 0 });
     await sync(A);
     at(99 * DAY);
     await purge(A);
-    expect(await A.db.categories.count()).toBe(12);
+    expect(await A.db.categories.count()).toBe(1);
   });
 
   test('nội dung trên máy khác bản trên GitHub thì không xóa', async () => {
@@ -333,7 +333,7 @@ describe('bản rút gọn', () => {
   test('giữ đủ thứ danh sách cần, bỏ nội dung', () => {
     expect(makeStub(full)).toEqual({
       id: 'n1', kind: 'text', title: 'Đi chợ', snippet: 'Gạo', color: 'none', labels: ['nhà'],
-      pinned: false, archived: false, updated_at: 2, deleted_at: null, stub: true,
+      pinned: false, archived: false, updated_at: 2, created_at: 1, deleted_at: null, stub: true,
     });
   });
   test('đoạn đầu tối đa 100 ký tự, không cắt đôi emoji', () => {
@@ -361,5 +361,36 @@ describe('bản rút gọn', () => {
         { category_id: 'luong', kind: 'income', total: 7, count: 1 },
       ],
     });
+  });
+});
+
+describe('file đính kèm', () => {
+  const data = new Uint8Array([0, 255, 10, 13]);
+  const pending = async () => (await A.db.attachments.toArray()).map((a) => a.pending);
+
+  test('chưa lên GitHub thì không dọn; đã lên thì dọn sau 3 ngày và mở lại tải về đúng', async () => {
+    const sha = await A.repo.addAttachment(data);
+    at(9 * DAY);
+    await purge(A);
+    expect(await pending()).toEqual([1]);
+    await sync(A);
+    expect(await pending()).toEqual([0]);
+    await purge(A);
+    expect(await A.db.attachments.count()).toBe(0);
+    expect(await A.cache.openAttachment(sha)).toEqual({ state: 'ready', value: data });
+    await purge(A); // vừa mở nên còn giữ
+    expect(await A.db.attachments.count()).toBe(1);
+  });
+
+  test('GitHub chưa có, hoặc mất mạng, thì nói rõ là trường hợp nào', async () => {
+    expect(await A.cache.openAttachment('a'.repeat(40))).toEqual({ state: 'missing' });
+    remote.hook = () => { throw new NetworkError(true); };
+    expect(await A.cache.openAttachment('a'.repeat(40))).toEqual({ state: 'need-network' });
+  });
+
+  test('nội dung tải về sai thì báo lỗi, không cất', async () => {
+    remote.binaries.set('b'.repeat(40), data);
+    expect(await A.cache.openAttachment('b'.repeat(40))).toMatchObject({ state: 'error' });
+    expect(await A.db.attachments.count()).toBe(0);
   });
 });

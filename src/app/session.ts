@@ -34,12 +34,6 @@ export function startSession(
   const shown = new Map<symbol, string>();
   const visible = () => new Set(shown.values());
 
-  // Thêm danh mục mặc định sau khi đã có dữ liệu cũ, để không đè lên danh mục đã sửa.
-  const offSeed = engine.subscribe(({ state }) => {
-    if (state !== 'idle') return;
-    offSeed();
-    void repo.seedCategories();
-  });
   const offPurge = startPurging(engine, cache, visible);
   const offSchedule = startScheduler(engine, (cb) => repo.onLocalWrite(cb));
 
@@ -59,7 +53,6 @@ export function startSession(
     stop() {
       offSchedule();
       offPurge();
-      offSeed();
     },
   };
 }

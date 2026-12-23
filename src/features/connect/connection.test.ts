@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppDb } from '../../data/db';
+import { unsentCount } from '../../data/unsent';
 import { createRepo } from '../../data/repo';
 import {
   applyReset, type Connection, daysUntilExpiry, disconnect, loadConnection, parseConnection,
-  saveConnection, unsentCount, verifyConnection, wouldReplaceData,
+  saveConnection, verifyConnection, wouldReplaceData,
 } from './connection';
 
 const conn: Connection = { owner: 'ai-do', repo: 'kho', token: 'github_pat_BIA', expires_on: null };

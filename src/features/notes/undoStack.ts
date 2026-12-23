@@ -1,13 +1,12 @@
 import type { Note } from '../../data/types';
 import { canonicalJson } from '../../lib/json';
 
-export type Content = Pick<Note, 'kind' | 'title' | 'body' | 'items'>;
+export type Content = Pick<Note, 'title' | 'body' | 'attachments'>;
 
-export const contentOf = ({ kind, title, body, items }: Content): Content => ({
-  kind,
+export const contentOf = ({ title, body, attachments }: Content): Content => ({
   title,
   body,
-  items,
+  attachments,
 });
 
 const PAUSE_MS = 500;
@@ -19,13 +18,9 @@ type Edit = { field: string; type: 'insert' | 'delete'; newLine: boolean };
 
 /** Đổi đúng một ô chữ theo kiểu gõ phím thì trả về ô nào, thêm hay xóa. Còn lại là null. */
 function typingEdit(a: Content, b: Content): Edit | null {
-  if (a.kind !== b.kind || a.items.length !== b.items.length) return null;
-  if (a.items.some((x, i) => x.id !== b.items[i]!.id || x.done !== b.items[i]!.done)) return null;
-
   const fields = (c: Content): [string, string][] => [
     ['title', c.title],
     ['body', c.body],
-    ...c.items.map((i): [string, string] => [i.id, i.text]),
   ];
   const after = fields(b);
   const changed = fields(a)

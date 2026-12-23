@@ -33,7 +33,16 @@ test('lưu trữ và thùng rác không lẫn vào danh sách chính', () => {
   expect(filterNotes(notes, { text: '', view: 'trash' })).toMatchObject({ pinned: [], others: [{ id: 'xoa' }] });
 });
 
-test('ghim lên trước, mới sửa trước', () => {
+test('đã kéo thì theo chỗ đã kéo; chưa kéo thì mới tạo trước, sửa không làm nhảy chỗ', () => {
+  const notes = [
+    testNote({ id: 'cu', created_at: 10, updated_at: 999 }),
+    testNote({ id: 'keo', created_at: 5, position: 15 }),
+    makeStub(testNote({ id: 'moi', created_at: 20 })),
+  ];
+  expect(ids(filterNotes(notes, active('')).others)).toEqual(['moi', 'keo', 'cu']);
+});
+
+test('ghim lên trước', () => {
   const notes = [
     testNote({ id: 'cu', updated_at: 1 }),
     testNote({ id: 'ghim', updated_at: 2, pinned: true }),

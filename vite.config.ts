@@ -10,7 +10,7 @@ process.env.TZ = 'Asia/Ho_Chi_Minh';
 const CSP = [
   "default-src 'self'",
   "connect-src 'self' https://api.github.com",
-  "img-src 'self' data:",
+  "img-src 'self' data: blob:",
   "style-src 'self' 'unsafe-inline'",
   "object-src 'none'",
   "base-uri 'none'",
@@ -42,9 +42,9 @@ export default defineConfig({
       // không bao giờ nằm trong bộ nhớ đệm này.
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], cleanupOutdatedCaches: true },
       manifest: {
-        name: 'Sổ Tay',
-        short_name: 'Sổ Tay',
-        description: 'Ghi chú và sổ thu chi cá nhân',
+        name: 'QCnote',
+        short_name: 'QCnote',
+        description: 'Ghi chú cá nhân',
         lang: 'vi',
         display: 'standalone',
         start_url: '/so-tay/',

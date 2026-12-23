@@ -6,6 +6,10 @@ import type { Note, NoteStub } from '../../data/types';
 import { newId } from '../../lib/ids';
 import { filterNotes } from './filter';
 import { NoteCard } from './NoteCard';
+import { NoteMenu } from './NoteMenu';
+import { QuickNote } from './QuickNote';
+import { useNoteActions } from './useNoteActions';
+import { useSortable } from './useSortable';
 
 /** Số ghi chú vẽ thêm mỗi lần cuộn gần tới cuối, để hàng nghìn ghi chú vẫn mở nhanh. */
 const PAGE_SIZE = 60;
@@ -18,6 +22,9 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
   // Giữ trong địa chỉ, để mở một ghi chú rồi quay lại vẫn còn kết quả tìm.
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(params.get('tim') ?? '');
+  const [searching, setSearching] = useState(text !== '');
+  const actions = useNoteActions();
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const label = params.get('nhan') ?? undefined;
   const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) ?? 'grid');
 
@@ -26,6 +33,14 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
     if (value) next.set(key, value);
     else next.delete(key);
     void setParams(next, { replace: true });
+  };
+  const search = (value: string) => {
+    setText(value);
+    setParam('tim', value);
+  };
+  const toggleSearch = () => {
+    if (searching) search('');
+    setSearching(!searching);
   };
   const toggleLayout = () => {
     const next = layout === 'grid' ? 'list' : 'grid';
@@ -38,6 +53,11 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
   const labels = [...new Set([...all.pinned, ...all.others].flatMap((n) => n.labels))].sort((a, b) =>
     a.localeCompare(b, 'vi'),
   );
+  const groups = [
+    { title: 'Đã ghim', notes: pinned },
+    { title: pinned.length > 0 ? 'Khác' : undefined, notes: others },
+  ].filter((g) => g.notes.length > 0);
+  const menuNote = menu && notes?.find((n) => n.id === menu.id);
   const isEmpty = notes !== undefined && pinned.length + others.length === 0;
 
   return (
@@ -45,20 +65,35 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
       {view === 'archived' && <Link to="/ghi-chu">‹ Ghi chú</Link>}
       <div className="row">
         <h1 className="grow">{view === 'active' ? 'Ghi chú' : 'Lưu trữ'}</h1>
+        <button
+          type="button"
+          className="quiet"
+          aria-label={searching ? 'Đóng tìm kiếm' : 'Mở tìm kiếm'}
+          title={searching ? 'Đóng tìm kiếm' : 'Tìm ghi chú'}
+          aria-expanded={searching}
+          onClick={toggleSearch}
+        >
+          <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={searching ? 'M6 6l12 12M18 6L6 18' : 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L21 21'} />
+          </svg>
+        </button>
         <button type="button" onClick={toggleLayout}>
           {layout === 'grid' ? 'Xem danh sách' : 'Xem lưới'}
         </button>
       </div>
-      <input
-        type="search"
-        aria-label="Tìm ghi chú"
-        placeholder="Tìm ghi chú"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setParam('tim', e.target.value);
-        }}
-      />
+      {searching ? (
+        <input
+          type="search"
+          aria-label="Tìm ghi chú"
+          placeholder="Tìm ghi chú"
+          autoFocus
+          value={text}
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && toggleSearch()}
+        />
+      ) : (
+        view === 'active' && <QuickNote label={label} />
+      )}
       {(labels.length > 0 || label) && (
         <div className="row" role="group" aria-label="Lọc theo nhãn">
           {[...new Set([...labels, ...(label ? [label] : [])])].map((l) => (
@@ -74,18 +109,32 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
           ))}
         </div>
       )}
-      <NoteList title={pinned.length > 0 ? 'Đã ghim' : undefined} notes={pinned} layout={layout} />
-      <NoteList
-        title={pinned.length > 0 && others.length > 0 ? 'Khác' : undefined}
-        notes={others}
-        layout={layout}
-      />
+      {groups.map(({ title, notes: group }) => (
+        <NoteList
+          key={title}
+          title={title}
+          notes={group}
+          layout={layout}
+          onMove={(id, to) => actions.move(group, id, to)}
+          onMenu={(id, x, y) => setMenu({ id, x, y })}
+        />
+      ))}
+      {menu && menuNote && (
+        <NoteMenu
+          key={menu.id}
+          note={menuNote}
+          x={menu.x}
+          y={menu.y}
+          actions={actions}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {isEmpty && (
         <p className="muted">
           {text.trim() || label
             ? 'Không tìm thấy ghi chú nào.'
             : view === 'active'
-              ? 'Chưa có ghi chú nào. Bấm + để viết ghi chú đầu tiên.'
+              ? 'Chưa có ghi chú nào. Viết vào ô phía trên để thêm ghi chú đầu tiên.'
               : 'Chưa lưu trữ ghi chú nào.'}
         </p>
       )}
@@ -114,7 +163,15 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
   );
 }
 
-function NoteList(props: { title?: string; notes: (Note | NoteStub)[]; layout: string }) {
+interface NoteListProps {
+  title?: string;
+  notes: (Note | NoteStub)[];
+  layout: string;
+  onMove: (id: string, to: number) => Promise<void>;
+  onMenu: (id: string, x: number, y: number) => void;
+}
+
+function NoteList(props: NoteListProps) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const end = useRef<HTMLDivElement>(null);
   const hasMore = props.notes.length > limit;
@@ -130,13 +187,19 @@ function NoteList(props: { title?: string; notes: (Note | NoteStub)[]; layout: s
     return () => observer.disconnect();
   }, [hasMore, limit]);
 
-  if (props.notes.length === 0) return null;
+  const shown = props.notes.slice(0, limit);
+  const { listProps, itemProps } = useSortable({
+    ids: shown.map((n) => n.id),
+    onMove: props.onMove,
+    onMenu: props.onMenu,
+  });
+
   return (
     <section className="stack">
       {props.title && <h2 className="muted">{props.title}</h2>}
-      <ul className={`notes ${props.layout}`}>
-        {props.notes.slice(0, limit).map((n) => (
-          <NoteCard key={n.id} note={n} />
+      <ul className={`notes sortable ${props.layout}`} {...listProps}>
+        {shown.map((n) => (
+          <NoteCard key={n.id} note={n} {...itemProps(n.id)} />
         ))}
       </ul>
       {hasMore && <div ref={end} />}

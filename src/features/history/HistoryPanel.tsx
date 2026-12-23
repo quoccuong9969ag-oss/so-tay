@@ -12,9 +12,7 @@ interface Props<K extends TableName> {
   table: K;
   /** Bản hiện tại, để so sánh. */
   row: RowMap[K];
-  toText?: (row: RowMap[K]) => string;
-  /** Mô tả các chỗ khác nhau; dùng cho dòng không phải là chữ, thay cho `toText`. */
-  describe?: (old: RowMap[K], current: RowMap[K]) => string[];
+  toText: (row: RowMap[K]) => string;
   onRestore: (version: RowMap[K]) => void;
   onBack: () => void;
 }
@@ -30,7 +28,7 @@ function dayName(ms: number): string {
 }
 
 export function HistoryPanel<K extends TableName>(props: Props<K>) {
-  const { table, row, toText = String, describe, onRestore, onBack } = props;
+  const { table, row, toText, onRestore, onBack } = props;
   const { repo, oldVersions } = useSession();
   const local = useLiveQuery(() => repo.listHistory(table, row.id), [repo, table, row.id]);
   const [remote, setRemote] = useState<OldVersion[]>([]);
@@ -73,8 +71,8 @@ export function HistoryPanel<K extends TableName>(props: Props<K>) {
       </button>
       <h1>Lịch sử</h1>
       <p className="muted">
-        Mỗi mục là một bản cũ, so với bản hiện tại.
-        {!describe && ' Dấu − là phần chỉ có ở bản cũ, dấu + là phần chỉ có ở bản hiện tại.'}
+        Mỗi mục là một bản cũ, so với bản hiện tại. Dấu − là phần chỉ có ở bản cũ, dấu + là phần chỉ
+        có ở bản hiện tại.
       </p>
       {versions.map(({ row: old, conflict }, i) => {
         const day = dayName(old.updated_at);
@@ -87,11 +85,7 @@ export function HistoryPanel<K extends TableName>(props: Props<K>) {
                 <strong>{formatDateTime(old.updated_at).slice(0, 5)}</strong>
                 {conflict && <span className="tag">Từ thiết bị khác</span>}
               </p>
-              {describe ? (
-                <Changes lines={describe(old as RowMap[K], row)} />
-              ) : (
-                <DiffView before={toText(old as RowMap[K])} after={toText(row)} />
-              )}
+              <DiffView before={toText(old as RowMap[K])} after={toText(row)} />
               <button type="button" onClick={() => onRestore(old as RowMap[K])}>
                 Khôi phục bản này
               </button>
@@ -115,16 +109,5 @@ export function HistoryPanel<K extends TableName>(props: Props<K>) {
         <p className="muted">Đã hiện hết các bản cũ.</p>
       )}
     </div>
-  );
-}
-
-function Changes({ lines }: { lines: string[] }) {
-  if (lines.length === 0) return <p className="muted">Giống bản hiện tại.</p>;
-  return (
-    <ul className="plain">
-      {lines.map((line) => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
   );
 }
