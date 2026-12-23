@@ -33,11 +33,11 @@ const tombstone = (n: Note | NoteStub): Note => ({
   purged: true,
 });
 
-const allNotes = async (db: AppDb): Promise<(Note | NoteStub)[]> => [
+export const allNotes = async (db: AppDb): Promise<(Note | NoteStub)[]> => [
   ...(await db.notes.toArray()),
   ...(await db.stubs.toArray()),
 ];
-const shasOf = (notes: (Note | NoteStub)[]) =>
+export const shasOf = (notes: (Note | NoteStub)[]) =>
   new Set(notes.flatMap((n) => (n.attachments ?? []).map((a) => a.sha)));
 
 /** Xóa hẳn ghi chú quá hạn trên máy và chờ gửi. Gọi sau khi đã nhận mọi thay đổi từ GitHub. */

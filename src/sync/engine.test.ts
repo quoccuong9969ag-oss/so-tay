@@ -139,6 +139,16 @@ describe('file đính kèm', () => {
     expect(remote.count('upload')).toBe(1);
   });
 
+  test('file đã bị xóa trên GitHub mà ghi chú còn dùng thì máy nào có sẽ gửi lại', async () => {
+    const sha = await withFile();
+    await sync(A);
+    remote.edit(`attachments/${sha}`, null);
+    remote.binaries.delete(sha);
+    await sync(A);
+    expect(remote.files.has(`attachments/${sha}`)).toBe(true);
+    expect(remote.binaries.get(sha)).toEqual(data);
+  });
+
   test('gửi file hỏng: phần chữ vẫn lên, file còn chờ', async () => {
     const sha = await withFile();
     remote.hook = (op) => { if (op === 'upload') throw new NetworkError(true); };

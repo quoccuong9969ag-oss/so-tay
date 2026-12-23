@@ -12,7 +12,7 @@ import {
 } from './codec';
 import { downloadText, localRows, mergeFile, openFile } from './localFiles';
 import { AuthError, NetworkError, RateLimitError, type Remote, StaleHeadError } from './remote';
-import { emptyTrash, removeLeftovers } from './trash';
+import { allNotes, emptyTrash, removeLeftovers, shasOf } from './trash';
 
 const SCHEMA = 1;
 const META_PATH = 'meta.json';
@@ -104,6 +104,7 @@ export function createSyncEngine(
     await db.conflicts.bulkDelete([...tree.keys()].filter((p) => p.startsWith('conflicts/')));
     const sentFiles = (await pendingAttachments()).filter((sha) => tree.has(attachmentPath(sha)));
     await markAttachmentsSent(sentFiles);
+    await resendAttachments(tree);
     await db.meta.put({ key: 'base_commit', value: head });
     return head;
   }
@@ -259,6 +260,19 @@ export function createSyncEngine(
   const pendingAttachments = () => db.attachments.where('pending').equals(1).primaryKeys();
   const markAttachmentsSent = (shas: string[]) =>
     db.attachments.where('sha').anyOf(shas).modify({ pending: 0 });
+
+  /** Máy khác xóa file cùng một ghi chú hết hạn, mà ghi chú trên máy này còn dùng: gửi lại. */
+  async function resendAttachments(tree: Map<string, string>): Promise<void> {
+    await db.transaction('rw', db.attachments, db.notes, db.stubs, async () => {
+      const here = await db.attachments.where('pending').equals(0).primaryKeys();
+      const missing = here.filter((sha) => !tree.has(attachmentPath(sha)));
+      if (missing.length === 0) return;
+      const inUse = shasOf(await allNotes(db));
+      const again = missing.filter((sha) => inUse.has(sha));
+      again.forEach((sha) => uploaded.delete(sha));
+      await db.attachments.where('sha').anyOf(again).modify({ pending: 1 });
+    });
+  }
 
   /** Gửi file đính kèm sau phần chữ, trong commit riêng: file lớn gửi hỏng không giữ chân ghi chú. */
   async function pushAttachments(): Promise<void> {
