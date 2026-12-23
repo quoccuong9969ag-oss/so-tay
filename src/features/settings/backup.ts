@@ -3,6 +3,7 @@ import type { Repo } from '../../data/repo';
 import type { RowMap, TableName } from '../../data/types';
 import type { Cache } from '../../sync/cache';
 import { isRow } from '../../sync/codec';
+import { isPurged } from '../../sync/trash';
 
 export interface BackupFile {
   app: 'so-tay';
@@ -69,7 +70,7 @@ export function createBackup({ db, repo, cache }: { db: AppDb; repo: Repo; cache
               categories: await db.categories.toArray(),
               budgets: await db.budgets.toArray(),
               transactions: await db.transactions.toArray(),
-              notes: await db.notes.toArray(),
+              notes: (await db.notes.toArray()).filter((n) => !isPurged(n)),
             },
           };
         },

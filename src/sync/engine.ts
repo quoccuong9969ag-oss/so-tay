@@ -12,6 +12,7 @@ import {
 } from './codec';
 import { downloadText, localRows, mergeFile, openFile } from './localFiles';
 import { AuthError, NetworkError, RateLimitError, type Remote, StaleHeadError } from './remote';
+import { emptyTrash, removeLeftovers } from './trash';
 
 const SCHEMA = 1;
 const META_PATH = 'meta.json';
@@ -280,8 +281,10 @@ export function createSyncEngine(
     for (let attempt = 1; ; attempt++) {
       const head = await pull();
       try {
+        await emptyTrash(db, Date.now());
         await push(head);
         await pushAttachments();
+        await removeLeftovers(db, remote);
         break;
       } catch (e) {
         if (!(e instanceof StaleHeadError) || attempt === MAX_ATTEMPTS) throw e;

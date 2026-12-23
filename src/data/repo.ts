@@ -108,10 +108,11 @@ export function createRepo(db: AppDb) {
     },
 
     async undelete(table: TableName, id: string): Promise<Row> {
-      const result = await write(table, id, (old) => ({
-        row: { ...mustExist(old, table, id), deleted_at: null },
-        reason: 'restore',
-      }));
+      const result = await write(table, id, (old) => {
+        const row: Row & { purged?: true } = { ...mustExist(old, table, id), deleted_at: null };
+        delete row.purged;
+        return { row, reason: 'restore' };
+      });
       return result!;
     },
 

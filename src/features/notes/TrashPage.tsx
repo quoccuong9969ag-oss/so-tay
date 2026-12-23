@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useSession } from '../../app/sessionContext';
+import { TRASH_DAYS } from '../../sync/trash';
 import { filterNotes } from './filter';
 import { NoteCard } from './NoteCard';
 
@@ -24,7 +25,7 @@ export function TrashPage() {
     <div className="stack">
       <Link to="/ghi-chu">‹ Ghi chú</Link>
       <h1>Thùng rác</h1>
-      <p className="muted">Ghi chú ở đây không tự bị xóa hẳn. Bạn lấy lại lúc nào cũng được.</p>
+      <p className="muted">{`Ghi chú ở đây tự bị xóa hẳn sau ${TRASH_DAYS} ngày, cùng ảnh và file đính kèm.`}</p>
       {error && (
         <p className="notice danger" role="alert">
           {error}

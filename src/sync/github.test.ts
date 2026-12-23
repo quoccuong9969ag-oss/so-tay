@@ -125,6 +125,12 @@ describe('ghi', () => {
     expect(await remote.download('S')).toBeNull();
   });
 
+  test('xóa file: gửi SHA null', async () => {
+    reply(...ok(), json({}));
+    await remote.commit('C0', new Map(), 'm', new Map([['attachments/S', null]]));
+    expect(sent(1).body).toMatchObject({ tree: [{ path: 'attachments/S', sha: null }] });
+  });
+
   test('422 ở bước khác không phải StaleHeadError', async () => {
     reply(json({ tree: { sha: 'T0' } }), json({}, 422));
     await expect(remote.commit('C0', new Map(), 'm')).rejects.not.toThrow(StaleHeadError);
