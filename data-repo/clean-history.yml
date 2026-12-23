@@ -1,0 +1,33 @@
+# Bản gốc: data-repo/clean-history.yml trong repo so-tay. Trong repo dữ liệu, file này nằm ở nhánh
+# `tu-dong`, đường dẫn .github/workflows/clean-history.yml.
+name: Xóa lịch sử của ghi chú hết hạn
+
+on:
+  schedule:
+    - cron: '17 19 * * *' # 2 giờ 17 sáng ở Việt Nam
+  workflow_dispatch:
+  push:
+    branches: [tu-dong]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clean-history
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: quoccuong9969ag-oss/so-tay
+          ref: main
+          persist-credentials: false
+      - run: |
+          python3 -m venv ../venv
+          ../venv/bin/pip install -q --require-hashes -r data-repo/requirements.txt
+          ../venv/bin/python data-repo/clean_history.py "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY"
+        env:
+          TOKEN: ${{ github.token }}
