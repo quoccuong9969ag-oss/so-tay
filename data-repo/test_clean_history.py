@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -147,7 +148,7 @@ class CleanHistoryTest(unittest.TestCase):
     def test_output_does_not_leak_content(self):
         self.commit({"notes/a.json": row("a", "bí mật")})
         self.commit({"notes/a.json": row("a", "", deleted_at=5, purged=True)})
-        out = subprocess.run(["python3", SCRIPT, self.remote], capture_output=True, text=True, check=True)
+        out = subprocess.run([sys.executable, SCRIPT, self.remote], capture_output=True, text=True, check=True)
         self.assertNotIn("bí mật", out.stdout + out.stderr)
         self.assertNotIn("notes/a.json", out.stdout + out.stderr)
 
