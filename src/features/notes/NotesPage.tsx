@@ -54,8 +54,8 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
     a.localeCompare(b, 'vi'),
   );
   const groups = [
-    { title: 'Đã ghim', notes: pinned },
-    { title: pinned.length > 0 ? 'Khác' : undefined, notes: others },
+    { key: 'pinned', title: 'Đã ghim', notes: pinned },
+    { key: 'others', title: pinned.length > 0 ? 'Khác' : undefined, notes: others },
   ].filter((g) => g.notes.length > 0);
   const menuNote = menu && notes?.find((n) => n.id === menu.id);
   const isEmpty = notes !== undefined && pinned.length + others.length === 0;
@@ -109,9 +109,9 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
           ))}
         </div>
       )}
-      {groups.map(({ title, notes: group }) => (
+      {groups.map(({ key, title, notes: group }) => (
         <NoteList
-          key={title}
+          key={key}
           title={title}
           notes={group}
           layout={layout}

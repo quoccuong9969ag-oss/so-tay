@@ -147,6 +147,8 @@ test('kéo chuột để sắp xếp: không mở ghi chú, tải lại và đ�
   await page.mouse.up();
   await expect.poll(() => seen(page)).toEqual(['Hai', 'Ba', 'Bốn', 'Một']);
   await expect(page.getByLabel('Ghi chú nhanh')).toBeVisible();
+  // Thứ tự mới hiện ngay; kho ghi xong thì danh sách thôi dùng CSS order.
+  await expect(page.locator('.note-card[style*="order:"]')).toHaveCount(0);
   await page.reload();
   await expect.poll(() => seen(page)).toEqual(['Hai', 'Ba', 'Bốn', 'Một']);
   await expect.poll(() => remote.files.get('notes/n0.json'), { timeout: 15_000 }).toContain('position');
