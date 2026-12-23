@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.0.0](../../compare/v1.0.0...v2.0.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* QCnote, app thuần ghi chú có ảnh, file và kéo để sắp xếp
+
+### Tính năng
+
+* QCnote, app thuần ghi chú có ảnh, file và kéo để sắp xếp ([86b47d4](../../commit/86b47d409f60f40ebdece383d17ef253fd251fa9))
+
 ## 1.0.0 (2026-12-22)
 
 ### Tính năng
