@@ -1,8 +1,7 @@
 import type { AppDb } from '../data/db';
 import { pruneHistory } from '../data/history';
-import type { FileEntry, MonthSummary, Note, NoteStub, Transaction } from '../data/types';
+import type { FileEntry, Note, NoteStub } from '../data/types';
 import { attachmentPath, BadFileError, encodeFile, gitBlobSha, tableOf } from './codec';
-import { addSummaries, makeMonthSummary } from './digest';
 import type { SyncEngine } from './engine';
 import { localRows, openFile, putDigest } from './localFiles';
 import { NetworkError, RateLimitError, type Remote } from './remote';
@@ -59,7 +58,7 @@ export function createCache(db: AppDb, remote: Remote) {
       }),
     );
 
-    const tables = [db.notes, db.transactions, db.outbox, db.files, db.stubs, db.months];
+    const tables = [db.notes, db.transactions, db.outbox, db.files, db.stubs];
     return db.transaction('rw', tables, async () => {
       let count = 0;
       for (const { path, table, text, sha } of checked) {
@@ -79,14 +78,6 @@ export function createCache(db: AppDb, remote: Remote) {
       return count;
     });
   }
-
-  /** Các khoản có đủ nội dung trên máy của một tháng, tính theo `occurred_on`. */
-  const monthRows = (month: string): Promise<Transaction[]> =>
-    db.transactions
-      .where('occurred_on')
-      .between(`${month}-00`, `${month}-99`)
-      .filter((r) => r.deleted_at === null)
-      .toArray();
 
   return {
     /** Nội dung một file đính kèm, tải về nếu máy chưa có. */
@@ -108,8 +99,6 @@ export function createCache(db: AppDb, remote: Remote) {
       }
     },
 
-    monthRows,
-
     /** Mở một ghi chú, tải về nếu đã dọn. */
     async openNote(id: string): Promise<Loaded<Note>> {
       try {
@@ -123,18 +112,6 @@ export function createCache(db: AppDb, remote: Remote) {
       return value && !isPurged(value) ? { state: 'ready', value } : { state: 'missing' };
     },
 
-    /** Mọi khoản có `occurred_on` trong tháng, tải về các file còn thiếu. */
-    async openMonth(month: string): Promise<Loaded<Transaction[]>> {
-      try {
-        const away = (await db.months.where('month').equals(month).toArray()).map((p) => p.path);
-        const here = (await monthRows(month)).map((r) => `transactions/${r.bucket}.json`);
-        await openAll([...new Set([...away, ...here])]);
-      } catch (e) {
-        return failed(e);
-      }
-      return { state: 'ready', value: await monthRows(month) };
-    },
-
     /** Mọi ghi chú chưa xóa hẳn, mới sửa trước. Ghi chú đã dọn thì là bản rút gọn. */
     async listNotes(): Promise<(Note | NoteStub)[]> {
       const all = await db.transaction('r', db.notes, db.stubs, async () => [
@@ -142,18 +119,6 @@ export function createCache(db: AppDb, remote: Remote) {
         ...(await db.stubs.toArray()),
       ]);
       return all.filter((n) => !isPurged(n)).sort((a, b) => b.updated_at - a.updated_at || (a.id < b.id ? -1 : 1));
-    },
-
-    /** Tổng của một tháng. Không cần mạng, kể cả khi các khoản đã dọn. */
-    monthSummary(month: string): Promise<MonthSummary> {
-      return db.transaction('r', db.transactions, db.months, async () => {
-        const rows = await db.transactions
-          .where('occurred_on')
-          .between(`${month}-00`, `${month}-99`)
-          .toArray();
-        const parts = await db.months.where('month').equals(month).toArray();
-        return addSummaries(month, [makeMonthSummary(month, rows), ...parts]);
-      });
     },
 
     /** Tải mọi file còn thiếu có đường dẫn bắt đầu bằng `prefix`. Ném lỗi nếu không tải được đủ. */

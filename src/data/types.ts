@@ -128,20 +128,6 @@ export interface AttachmentData {
   last_used_at: number;
 }
 
-export interface MonthSummary {
-  month: string;
-  income: number;
-  expense: number;
-  days: { date: string; income: number; expense: number }[];
-  categories: { category_id: string; kind: Kind; total: number; count: number }[];
-}
-
-/**
- * Phần đóng góp vào một tháng của một file đã dọn. Khoản đã sửa ngày nằm ở file của tháng khác,
- * nên một tháng có thể gồm nhiều phần, và một file có thể góp vào nhiều tháng.
- */
-export type MonthPart = MonthSummary & { path: string };
-
 /** Bản thua khi hai máy sửa trùng nhau, chờ gửi lên `conflicts/`. */
 export interface ConflictEntry {
   path: string;
