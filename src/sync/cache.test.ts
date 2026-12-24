@@ -4,7 +4,7 @@ import { AppDb } from '../data/db';
 import { createRepo, type Repo } from '../data/repo';
 import type { Draft, Note, Transaction } from '../data/types';
 import { type Cache, createCache, startPurging } from './cache';
-import { makeMonthSummary, makeStub } from './digest';
+import { makeStub } from './digest';
 import { createSyncEngine, type SyncEngine, type SyncStatus } from './engine';
 import { FakeRemote } from './fakeRemote';
 import { NetworkError } from './remote';
@@ -171,34 +171,27 @@ describe('khi nào dọn', () => {
 });
 
 describe('sau khi dọn', () => {
-  test('danh sách ghi chú và tổng tháng không đổi', async () => {
+  test('danh sách ghi chú không đổi', async () => {
     await A.repo.putRow('notes', note({ body: 'x'.repeat(300), pinned: true }));
     await A.repo.putRow('notes', note({ id: 'n2' }));
     await A.repo.softDelete('notes', 'n2');
-    await A.repo.putRow('transactions', tx('a', { amount: 45_000 }));
-    await A.repo.putRow('transactions', tx('b', { amount: 5_000, kind: 'income', occurred_on: '2026-12-01' }));
-    await A.repo.putRow('transactions', tx('c'));
-    await A.repo.softDelete('transactions', 'c');
     await sync(A);
-    const months = await A.cache.monthSummary('2026-12');
-    expect(months).toMatchObject({ income: 5_000, expense: 45_000 });
     const list = await A.cache.listNotes();
     at(9 * DAY);
-    expect(await purge(A)).toEqual({ files: 3 });
-    expect(await A.cache.monthSummary('2026-12')).toEqual(months);
+    expect(await purge(A)).toEqual({ files: 2 });
     expect(await A.cache.listNotes()).toEqual(list.map((x) => makeStub(x as Note)));
   });
 
   test('mở lại thì tải về đúng bản cũ', async () => {
     const saved = await A.repo.putRow('notes', note());
-    await A.repo.putRow('transactions', tx('a'));
+    const row = await A.repo.putRow('transactions', tx('a'));
     await sync(A);
     at(9 * DAY);
     await purge(A);
     expect(await A.cache.openNote('n1')).toEqual({ state: 'ready', value: saved });
-    expect(await A.cache.openMonth('2026-12')).toMatchObject({ state: 'ready', value: [{ id: 'a' }] });
+    await A.cache.loadAll();
+    expect(await A.db.transactions.toArray()).toEqual([row]);
     expect(await A.db.stubs.count()).toBe(0);
-    expect(await A.cache.monthSummary('2026-12')).toMatchObject({ expense: 1000 });
     expect(await purge(A)).toEqual({ files: 0 });
     await sync(A);
     expect(remote.count('commit')).toBe(1);
@@ -206,15 +199,12 @@ describe('sau khi dọn', () => {
 
   test('mất mạng, mở ghi chú đã dọn: need-network, không hiện ghi chú trống', async () => {
     await A.repo.putRow('notes', note());
-    await A.repo.putRow('transactions', tx('a'));
     await sync(A);
     at(9 * DAY);
     await purge(A);
     offline();
     expect(await A.cache.openNote('n1')).toEqual({ state: 'need-network' });
-    expect(await A.cache.openMonth('2026-12')).toEqual({ state: 'need-network' });
     expect(await A.cache.openNote('khong-co')).toEqual({ state: 'missing' });
-    expect(await A.cache.openMonth('2020-01')).toEqual({ state: 'ready', value: [] });
   });
 
   test('không cho sửa ghi chú khi chưa tải nội dung', async () => {
@@ -284,12 +274,9 @@ describe('thêm khoản vào tháng đã dọn', () => {
 
   test('có mạng lại: GitHub có đủ 51 khoản', async () => {
     await purgedMonth();
-    expect(await A.cache.monthSummary('2026-12')).toMatchObject({ expense: 51_000 });
-    expect(await A.cache.openMonth('2026-12')).toEqual({ state: 'need-network' });
     online();
     await sync(A);
     expect(onGitHub(DEC)).toHaveLength(51);
-    expect(await A.cache.monthSummary('2026-12')).toMatchObject({ expense: 51_000 });
     await sync(B);
     expect(await B.db.transactions.count()).toBe(51);
   });
@@ -314,17 +301,17 @@ describe('thêm khoản vào tháng đã dọn', () => {
   });
 });
 
-test('khoản dời từ tháng 12 sang tháng 1: sau khi dọn vẫn mở đúng tháng', async () => {
+test('khoản dời từ tháng 12 sang tháng 1: sau khi dọn vẫn tải lại đủ', async () => {
   await A.repo.putRow('transactions', tx('a'));
   await A.repo.putRow('transactions', tx('b'));
   await A.repo.putRow('transactions', tx('a', { occurred_on: '2027-01-02' }));
   await sync(A);
+  const rows = await A.db.transactions.toArray();
   at(9 * DAY);
   await purge(A);
-  expect(await A.cache.monthSummary('2027-01')).toMatchObject({ expense: 1000 });
-  expect(await A.cache.openMonth('2027-01')).toMatchObject({ state: 'ready', value: [{ id: 'a' }] });
-  const dec = await A.cache.openMonth('2026-12');
-  expect(dec.state === 'ready' && dec.value.map((t) => t.id)).toEqual(['b']);
+  expect(await A.db.transactions.count()).toBe(0);
+  await A.cache.loadAll();
+  expect(await A.db.transactions.toArray()).toEqual(rows);
 });
 
 describe('bản rút gọn', () => {
@@ -343,24 +330,6 @@ describe('bản rút gọn', () => {
   test('checklist lấy chữ của các mục', () => {
     const items = [{ id: '1', text: 'Gạo', done: false }, { id: '2', text: 'Trứng', done: true }];
     expect(makeStub({ ...full, kind: 'checklist', body: '', items }).snippet).toBe('Gạo\nTrứng');
-  });
-  test('tổng hợp tháng theo ngày và theo danh mục, bỏ tháng khác và khoản đã xóa', () => {
-    const row = (over: Partial<Transaction>): Transaction => ({
-      ...tx('x'), bucket: '2026-12', created_at: 1, updated_at: 2, deleted_at: null, ...over });
-    expect(makeMonthSummary('2026-12', [
-      row({ amount: 10 }), row({ amount: 5, occurred_on: '2026-12-01' }),
-      row({ amount: 7, kind: 'income', category_id: 'luong' }),
-      row({ amount: 100, deleted_at: 3 }), row({ amount: 100, occurred_on: '2027-01-01' }),
-    ])).toEqual({
-      month: '2026-12', income: 7, expense: 15,
-      days: [
-        { date: '2026-12-01', income: 0, expense: 5 }, { date: '2026-12-22', income: 7, expense: 10 },
-      ],
-      categories: [
-        { category_id: 'c1', kind: 'expense', total: 15, count: 2 },
-        { category_id: 'luong', kind: 'income', total: 7, count: 1 },
-      ],
-    });
   });
 });
 

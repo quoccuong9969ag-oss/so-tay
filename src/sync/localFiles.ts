@@ -1,9 +1,9 @@
 import type { AppDb } from '../data/db';
 import { addHistory } from '../data/history';
 import { sameContent } from '../data/rows';
-import type { Note, OutboxEntry, Row, TableName, Transaction } from '../data/types';
+import type { Note, OutboxEntry, Row, TableName } from '../data/types';
 import { BadFileError, decodeFile, encodeFile, gitBlobSha, tableOf } from './codec';
-import { makeMonthParts, makeStub } from './digest';
+import { makeStub } from './digest';
 import { pickWinner } from './merge';
 import type { Remote } from './remote';
 
@@ -31,15 +31,10 @@ export async function downloadText(remote: Remote, path: string, sha: string): P
 export async function putDigest(db: AppDb, path: string, rows: Row[]): Promise<void> {
   await dropDigest(db, path);
   if (tableOf(path) === 'notes') await db.stubs.bulkPut((rows as Note[]).map(makeStub));
-  else await db.months.bulkPut(makeMonthParts(path, rows as Transaction[]));
 }
 
 async function dropDigest(db: AppDb, path: string): Promise<void> {
-  if (tableOf(path) === 'notes') {
-    await db.stubs.delete(path.slice('notes/'.length, -'.json'.length));
-  } else {
-    await db.months.where('path').equals(path).delete();
-  }
+  if (tableOf(path) === 'notes') await db.stubs.delete(path.slice('notes/'.length, -'.json'.length));
 }
 
 /**
@@ -56,7 +51,7 @@ export async function mergeFile(
 ): Promise<boolean> {
   const table = tableOf(path)!;
   const rows = db.rows(table);
-  const tables = [rows, db.outbox, db.history, db.conflicts, db.files, db.stubs, db.months];
+  const tables = [rows, db.outbox, db.history, db.conflicts, db.files, db.stubs];
   return db.transaction('rw', tables, async () => {
     const file = await db.files.get(path);
     if (open && file?.sha !== sha) return false;

@@ -17,7 +17,7 @@ Chủ dự án yêu cầu chuyển app thành app thuần ghi chú. Phần này 
 | Việc | Quyết định |
 |---|---|
 | Tên | Hiện là **QCnote**. Giữ nguyên `so-tay` ở tên repo, địa chỉ trang, tên kho IndexedDB, khóa localStorage và trường `app` trong `meta.json`, file sao lưu, vì đổi là mất kết nối với dữ liệu cũ |
-| Thu chi | Bỏ giao diện, danh mục mặc định, xuất CSV. **Không xóa dữ liệu**: `types`, `codec`, `engine`, `cache` vẫn hiểu các bảng này để thay đổi chưa gửi lên được GitHub và bản sao lưu vẫn đủ |
+| Thu chi | Bỏ giao diện, danh mục mặc định, xuất CSV. **Không xóa dữ liệu**: `types`, `codec`, `engine`, `cache` vẫn hiểu các bảng này để thay đổi chưa gửi lên được GitHub và bản sao lưu vẫn đủ. Từ 24/12/2026 bỏ luôn phần tổng hợp tháng (`openMonth`, `monthSummary`, `makeMonthSummary`) vì không còn màn hình nào dùng; bảng `months` vẫn khai báo nhưng không đọc, ghi nữa, vì xóa bảng phải tăng phiên bản kho |
 | Checklist | Bỏ. Ghi chú cũ hiện thành dòng `☐`/`☑` (`asText`); kho chỉ đổi khi người dùng sửa, bản checklist nằm trong lịch sử |
 | Thứ tự | `Note.position` (số lớn đứng trước), chưa kéo thì theo `created_at`. Sửa ghi chú không làm nó nhảy lên đầu. Dời một ghi chú thường chỉ ghi một file (`moveNote`) |
 | Cử chỉ | Chuột: kéo để dời, bấm phải mở menu. Cảm ứng: giữ 0,4 giây rồi kéo để dời, giữ rồi thả mở menu (`useSortable`) |

@@ -7,7 +7,6 @@ import type {
   FileEntry,
   HistoryEntry,
   MetaEntry,
-  MonthPart,
   Note,
   NoteStub,
   OutboxEntry,
@@ -25,7 +24,6 @@ export class AppDb extends Dexie {
   declare history: Table<HistoryEntry, string>;
   declare files: Table<FileEntry, string>;
   declare stubs: Table<NoteStub, string>;
-  declare months: Table<MonthPart, [string, string]>;
   declare conflicts: Table<ConflictEntry, string>;
   declare attachments: Table<AttachmentData, string>;
   declare meta: Table<MetaEntry, string>;
@@ -42,6 +40,7 @@ export class AppDb extends Dexie {
       files: 'path',
       conflicts: 'path',
       stubs: 'id, updated_at',
+      // Không còn dùng. Giữ khai báo vì xóa bảng phải tăng phiên bản kho.
       months: '[path+month], month',
       meta: 'key',
     });
