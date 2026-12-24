@@ -18,6 +18,7 @@ const THEMES: [Theme, string][] = [
 export function SettingsPage() {
   return (
     <div className="stack">
+      <Link className="wide-only" to="/ghi-chu">‹ Ghi chú</Link>
       <h1>Cài đặt</h1>
       <SyncStatus />
       <OfflineReady />

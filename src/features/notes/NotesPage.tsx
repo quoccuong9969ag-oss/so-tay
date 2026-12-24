@@ -80,6 +80,13 @@ export function NotesPage({ view }: { view: 'active' | 'archived' }) {
         <button type="button" onClick={toggleLayout}>
           {layout === 'grid' ? 'Xem danh sách' : 'Xem lưới'}
         </button>
+        {view === 'active' && (
+          <Link className="button quiet wide-only" to="/cai-dat" aria-label="Cài đặt" title="Cài đặt">
+            <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />
+            </svg>
+          </Link>
+        )}
       </div>
       {searching ? (
         <input

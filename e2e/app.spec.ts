@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { devices, expect, type Page, test } from '@playwright/test';
 import type { FakeRemote } from '../src/sync/fakeRemote';
 import { serveFakeGitHub } from './fakeGitHub';
 
@@ -289,4 +289,22 @@ test('xuất dữ liệu ra file rồi khôi phục lại', async ({ page, conte
   await expect(page.getByText('Đã khôi phục 1 mục')).toBeVisible();
   await page.goto('./#/ghi-chu');
   await expect(page.getByText('bản đã xuất')).toBeVisible();
+});
+
+test('máy tính: không còn thanh bên, vào Cài đặt bằng icon rồi quay lại', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:4173/so-tay/',
+    ...devices['Desktop Chrome'],
+  });
+  const { remote } = await serveFakeGitHub(context);
+  seed(remote, ['Gạo', 'Trứng']);
+  const page = await context.newPage();
+  await connect(page);
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Cài đặt' }).click();
+  await expect(page.getByRole('heading', { name: 'Cài đặt' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ghi chú' }).click();
+  await expect(cards(page)).toHaveCount(2);
+  await context.close();
 });
